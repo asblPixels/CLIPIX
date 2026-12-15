@@ -94,6 +94,48 @@ with sync_playwright() as p:
     page.wait_for_function('!projectBusy && S.overlays.length===1',timeout=60000)
     page.locator("#modal").wait_for(state="hidden",timeout=60000)
     assert page.evaluate("S.overlays.length===1 && S.overlays[0].keyEnabled && Object.keys(media).length===4")
+    # Social creator tools: catalog, actual transition rendering, masks, subtitles and waveforms.
+    assert page.locator(".brandMark svg").count()==1
+    page.wait_for_function("Object.values(media).some(m=>m.type==='audio'&&m.peaks?.length)",timeout=30000)
+    assert page.locator("#trA .waveform").count()>0
+    page.locator("#trV .joinTransition").first.click()
+    assert page.locator("#transitionGroup").is_visible()
+    page.locator("#transitionGroup").select_option("Caméra")
+    assert page.locator("[data-tr=pushZoom]").is_visible()
+    assert not page.locator("[data-tr=filmBurn]").is_visible()
+    page.locator("#transitionGroup").select_option("Tous")
+    page.locator("[data-tr=filmBurn]").click()
+    assert page.evaluate("findSel().trans")== "filmBurn"
+    page.locator("#trDur").fill("1.2")
+    page.locator("#trDur").dispatch_event("change")
+    assert page.evaluate("findSel().transDur") == 1.2
+    capture("10-transitions.png")
+    page.evaluate("""() => {
+      const old=JSON.stringify(S),time=T,w=cv.width,h=cv.height;
+      cv.width=320;cv.height=180;
+      for(const c of S.clips){delete c.grade;c.fx=[];c.filter="Aucun";c.f={...FILTERS.Aucun};}
+      const c=S.clips[1];c.transDur=.6;T=layout().starts.get(c.id)+.3;
+      for(const k of Object.keys(TRANS)){c.trans=k;draw();}
+      const m=document.createElement("canvas");m.width=100;m.height=100;const g=m.getContext("2d");g.fillStyle="red";g.fillRect(0,0,100,100);
+      applyMask({mask:"ellipse",maskSize:.6},g,100,100);
+      if(g.getImageData(0,0,1,1).data[3]!==0||g.getImageData(50,50,1,1).data[3]!==255)throw Error("Mask alpha invalid");
+      S=JSON.parse(old);cv.width=w;cv.height=h;seek(time);renderAll();
+    }""")
+    tab("captions")
+    page.locator("#captionFile").set_input_files({"name":"exemple.srt","mimeType":"text/plain","buffer":b"1\n00:00:00,500 --> 00:00:01,500\nBonjour\n\n2\n00:00:02,000 --> 00:00:03,000\nClipix\n"})
+    page.wait_for_function("S.texts.filter(x=>x.caption).length===2")
+    assert page.evaluate("captionsSrt().includes('Bonjour')")
+    capture("11-captions.png")
+    with page.expect_download() as srt:
+        page.locator("#captionExport").click()
+    assert srt.value.suggested_filename.endswith(".srt")
+    tab("stickers")
+    page.locator("[data-sticker]").first.click()
+    assert page.evaluate("findSel().text")== "♥"
+    capture("12-stickers.png")
+    tab("templates")
+    assert page.locator("[data-template]").count()==6
+    capture("13-templates.png")
     page.set_viewport_size({"width":430,"height":932})
     page.evaluate("closeProps(); seek(1.3)")
     tab("media")
@@ -125,6 +167,23 @@ with sync_playwright() as p:
         assert box["x"]>=0 and box["y"]>=0 and box["x"]+box["width"]<=w+1 and box["y"]+box["height"]<=h+1,(w,h,box)
         page.locator("#deliverClose").click()
         capture("mobile-%sx%s.png"%(w,h))
+    # A real, small video export and the post-export share dialog.
+    page.set_viewport_size({"width":1000,"height":760})
+    page.evaluate("""() => {S.overlays=[];S.texts=[];S.audios=[];S.clips=S.clips.slice(0,1);const c=S.clips[0];c.out=Math.min(c.out,c.in+1);c.fx=[];delete c.grade;c.trans="none";S.ratio="16:9";syncEls();afterLoad();seek(0);}""")
+    page.locator("#exportBtn").click()
+    page.locator("#deliverSize").select_option("360")
+    page.locator("#deliverFps").select_option("24")
+    with page.expect_download(timeout=60000) as video:
+        page.locator("#deliverGo").click()
+    assert video.value.suggested_filename.endswith((".mp4",".webm"))
+    video.value.save_as("/tmp/clipix-check-video")
+    assert Path("/tmp/clipix-check-video").stat().st_size>1000
+    page.locator("#shareDialog").wait_for(state="visible")
+    assert page.evaluate("shareFile && shareFile.size>1000")
+    assert page.locator("[data-social]").count()==4
+    capture("14-share.png")
+    page.locator("#shareClose").click()
+    assert page.evaluate("shareFile===null")
     if errors: raise RuntimeError("JS page errors: "+" | ".join(errors[:10]))
     browser.close()
     print("Creator Studio UI, filter/FX/grade/audio and WAV browser checks passed.")
