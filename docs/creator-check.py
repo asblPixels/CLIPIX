@@ -65,6 +65,32 @@ with sync_playwright() as p:
     wav.value.save_as("/tmp/clipix-check.wav")
     assert Path("/tmp/clipix-check.wav").read_bytes()[:4]==b"RIFF"
     page.locator("#modal").wait_for(state="hidden")
+    # Real compositing and portable project roundtrip.
+    page.evaluate("""async () => {
+      seek(0.6); setTab("media");
+      const image=document.createElement("canvas");image.width=320;image.height=180;
+      const g=image.getContext("2d");g.fillStyle="#00ff00";g.fillRect(0,0,320,180);g.fillStyle="#ff0000";g.fillRect(120,50,80,80);
+      const b=await new Promise(r=>image.toBlob(r,"image/png"));
+      await importFiles([new File([b],"Fond-vert.png",{type:"image/png"})]);
+      const m=Object.values(media).find(x=>x.name==="Fond-vert.png");addOverlay(m.id,0.6);const o=findSel();o.zoom=1;o.panX=0;o.panY=0;o.keyEnabled=true;renderAll();seek(1);draw();
+      const p=ctx.getImageData(cv.width/2,cv.height/2,1,1).data;
+      if(p[0]<240||p[1]>20)throw Error("Chroma foreground lost");
+      const q=ctx.getImageData(10,10,1,1).data;
+      if(q[1]>220&&q[0]<50)throw Error("Green background remains");
+    }""")
+    assert page.locator("#trO .item").count()==1
+    capture("09-compositing.png")
+    page.evaluate("""async () => {const a=await projectArchive(); const p=await readProject(a);if(p.state.overlays.length!==1||p.state.clips.length!==2||p.bank.size!==4||!p.state.overlays[0].keyEnabled)throw Error("Archive state incomplete");for(const m of p.bank.values())URL.revokeObjectURL(m.url);}""")
+    page.locator("#projectBtn").click()
+    with page.expect_download(timeout=60000) as project:
+        page.locator("#projectSave").click()
+    assert project.value.suggested_filename.endswith(".clipix")
+    project.value.save_as("/tmp/clipix-check.clipix")
+    assert Path("/tmp/clipix-check.clipix").read_bytes()[:8]==b"CLIPIX01"
+    page.on("dialog", lambda d: d.accept())
+    page.locator("#projectFile").set_input_files("/tmp/clipix-check.clipix")
+    page.locator("#modal").wait_for(state="hidden",timeout=60000)
+    assert page.evaluate("S.overlays.length===1 && S.overlays[0].keyEnabled && Object.keys(media).length===4")
     page.set_viewport_size({"width":430,"height":932})
     page.evaluate("closeProps(); seek(1.3)")
     tab("media")
