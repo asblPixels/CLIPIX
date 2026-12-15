@@ -36,13 +36,18 @@ jobs:
           cp "$APK" dist/Clipix-Studio.apk
           "$APKSIGNER" verify --verbose --print-certs Clipix.apk > build/original-signature.txt
           "$APKSIGNER" verify --verbose --print-certs dist/Clipix-Studio.apk > build/new-signature.txt
-          OLD="$(grep 'Signer #1 certificate SHA-256 digest:' build/original-signature.txt | head -1)"
-          NEW="$(grep 'Signer #1 certificate SHA-256 digest:' build/new-signature.txt | head -1)"
+          cat build/original-signature.txt
+          cat build/new-signature.txt
+          OLD="$(grep -iE 'certificate.*SHA-?256.*digest' build/original-signature.txt | head -1 | sed 's/.*: *//' || true)"
+          NEW="$(grep -iE 'certificate.*SHA-?256.*digest' build/new-signature.txt | head -1 | sed 's/.*: *//' || true)"
           if [ -n "$OLD" ] && [ "$OLD" = "$NEW" ]; then
             echo "Signature identique à l'APK d'origine : mise à jour en place possible si version et appareil compatibles." > dist/INSTALLATION.txt
-          else
+          elif [ -n "$OLD" ] && [ -n "$NEW" ]; then
             echo "Signature différente : Android refusera la mise à jour en place. Ne désinstallez pas l'ancienne version sans sauvegarder vos données. Cette version est un APK de test." > dist/INSTALLATION.txt
+          else
+            echo "Correspondance du certificat d'origine non confirmée. Ne désinstallez pas l'ancienne version sans sauvegarde. APK de test." > dist/INSTALLATION.txt
           fi
+          cat dist/INSTALLATION.txt
           cat build/new-signature.txt >> dist/INSTALLATION.txt
           unzip -p dist/Clipix-Studio.apk assets/index.html | cmp - index.html
           unzip -p dist/Clipix-Studio.apk classes.dex | cmp - <(unzip -p Clipix.apk classes.dex)
