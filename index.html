@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clipix — Montage vidéo | Test web</title>
+<title>Clipix — FX Studio | Test web</title>
 <style>
 /* =========================================================
    Clipix — éditeur vidéo 100 % navigateur (Pixel's ASBL)
@@ -145,12 +145,27 @@ textarea,input[type=text]{-webkit-user-select:text;user-select:text}
   #toast{bottom:230px}
   #modal .box{width:90vw}
 }
+
+#tabs{overflow-y:auto;flex-shrink:0}
+.fxGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:7px;margin:9px 0}
+.fxCard{padding:0;overflow:hidden;text-align:left;min-width:0}
+.fxCard .fxSwatch{display:block;height:38px;background:linear-gradient(125deg,#15283f,#8645ac);border-bottom:1px solid var(--line);font-size:20px;text-align:center;padding:5px}
+.fxCard strong{display:block;font-size:11px;padding:5px;line-height:1.2}
+.fxStack{display:grid;gap:6px;margin:10px 0}
+.fxRow{border:1px solid var(--line);border-radius:7px;padding:7px;background:var(--panel2)}
+.fxRow header{display:flex;gap:3px;align-items:center;padding:0;background:none;border:none}
+.fxRow header strong{flex:1;font-size:11px}.fxRow button{padding:2px 6px}
+.fxRow label{display:flex;align-items:center;gap:5px;font-size:11px;margin-top:5px}
+.fxRow input[type=range]{min-width:0;flex:1}.fxActions{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.fxActions button{font-size:11px}
+#fxSearch{margin:5px 0}
+@media(max-width:820px){#tabs{overflow-x:auto;overflow-y:hidden}.fxGrid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="logo"><i></i>Clipix</div>
+    <div class="logo"><i></i>Clipix FX</div>
     <span class="proj">Projet sans titre</span>
     <span class="sp"></span>
     <select id="ratio" title="Format">
@@ -258,13 +273,25 @@ const FILTERS = {             // préréglages de filtres
   "Éclat":   {b:110,c:115,s:125,g:0,sp:0,hue:0,blur:0},
   "Rétro":   {b:105,c:90,s:80,g:0,sp:45,hue:0,blur:0},
   "N&B":     {b:100,c:120,s:0,g:100,sp:0,hue:0,blur:0},
-  "Froid":   {b:100,c:105,s:110,g:0,sp:0,hue:190,blur:0},
+  "Froid":   {b:100,c:105,s:110,g:0,sp:0,hue:-170,blur:0},
   "Chaud":   {b:105,c:105,s:120,g:0,sp:25,hue:-10,blur:0},
   "Rêve":    {b:115,c:85,s:110,g:0,sp:10,hue:0,blur:1.5},
   "Ciné":    {b:92,c:130,s:85,g:0,sp:10,hue:0,blur:0},
 };
-const TRANS = { none:"Aucune", fade:"Fondu noir", cross:"Fondu enchaîné", slide:"Glissement", zoom:"Zoom" };
-const ANIMS = { none:"Aucune", fade:"Fondu", pop:"Pop", up:"Monter", type:"Machine à écrire" };
+Object.assign(FILTERS,{
+  "Teal & Orange":{b:103,c:125,s:120,g:0,sp:12,hue:-12,blur:0},
+  "Golden Hour":{b:112,c:108,s:125,g:0,sp:22,hue:-8,blur:0},
+  "Noir intense":{b:91,c:160,s:0,g:100,sp:0,hue:0,blur:0},
+  "Pastel":{b:112,c:83,s:73,g:0,sp:8,hue:0,blur:0},
+  "Cyberpunk":{b:100,c:145,s:170,g:0,sp:0,hue:35,blur:0},
+  "Documentaire":{b:104,c:107,s:90,g:0,sp:0,hue:0,blur:0},
+  "Vieux film":{b:98,c:112,s:55,g:0,sp:65,hue:0,blur:.4},
+  "Nuit froide":{b:76,c:123,s:82,g:0,sp:0,hue:-175,blur:0},
+  "Mat cinéma":{b:105,c:87,s:85,g:0,sp:8,hue:0,blur:0},
+  "Pop social":{b:110,c:116,s:150,g:0,sp:0,hue:0,blur:0}
+});
+const TRANS = { none:"Aucune", fade:"Fondu noir", cross:"Fondu enchaîné", slide:"Glissement", zoom:"Zoom", wipe:"Balayage", iris:"Iris", white:"Fondu blanc", flash:"Flash", vertical:"Glissement vertical", split:"Ouverture centrale" };
+const ANIMS = { none:"Aucune", fade:"Fondu", pop:"Pop", up:"Monter", type:"Machine à écrire", slideIn:"Arrivée latérale", pulse:"Pulsation", flicker:"Scintillement" };
 const FONTS = ["Impact","Arial Black","Georgia","Verdana","Courier New","Comic Sans MS","Trebuchet MS"];
 const TEXT_PRESETS = [
   {label:"Titre", text:"MON TITRE", size:110, color:"#ffffff", font:"Impact", stroke:"#000000", sw:6, bg:"", anim:"pop"},
@@ -274,6 +301,12 @@ const TEXT_PRESETS = [
   {label:"Machine à écrire", text:"Il était une fois…", size:60, color:"#ffffff", font:"Courier New", stroke:"", sw:0, bg:"", anim:"type"},
 ];
 
+TEXT_PRESETS.push(
+  {label:"Cartouche reportage",text:"REPORTAGE",size:62,color:"#ffffff",font:"Arial Black",stroke:"",sw:0,bg:"#14243cdd",anim:"slideIn"},
+  {label:"Cinéma minimal",text:"CHAPITRE I",size:75,color:"#ffffff",font:"Georgia",stroke:"",sw:0,bg:"",anim:"fade"},
+  {label:"Impact social",text:"À NE PAS MANQUER",size:95,color:"#ffdd44",font:"Impact",stroke:"#111111",sw:5,bg:"",anim:"pulse"},
+  {label:"Signal néon",text:"LIVE",size:85,color:"#ff6bcc",font:"Arial Black",stroke:"",sw:0,bg:"",anim:"flicker",glow:true}
+);
 /* ---------- Historique (annuler / rétablir) ---------- */
 let past = [], future = [];
 function commit(){ past.push(JSON.stringify(S)); if (past.length > 100) past.shift(); future = []; }
@@ -453,7 +486,7 @@ function resize(){ const [w,h] = RES[S.ratio]; cv.width = w; cv.height = h; }
 function filterCSS(f){
   return `brightness(${f.b}%) contrast(${f.c}%) saturate(${f.s}%) grayscale(${f.g}%) sepia(${f.sp}%) hue-rotate(${f.hue}deg) blur(${f.blur}px)`;
 }
-function drawClip(c, s, d, alpha, offX, scale){
+function drawClipBase(c, s, d, alpha, offX, scale, target=ctx){
   const e = els[c.id], m = media[c.media]; if (!e || !m) return;
   const src = e.el;
   const sw = e.img ? m.w : src.videoWidth, sh = e.img ? m.h : src.videoHeight;
@@ -463,11 +496,99 @@ function drawClip(c, s, d, alpha, offX, scale){
   k *= c.zoom * (scale || 1);
   if (c.kb){ const p = clamp((T - s) / d, 0, 1); k *= 1 + 0.15 * p; }   // effet Ken Burns
   const dw = sw * k, dh = sh * k;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.filter = filterCSS(c.f);
-  ctx.drawImage(src, (W - dw) / 2 + (offX || 0), (H - dh) / 2, dw, dh);
-  ctx.restore();
+  target.save();
+  target.globalAlpha = alpha;
+  target.filter = filterCSS(c.f);
+  target.drawImage(src, (W - dw) / 2 + (offX || 0), (H - dh) / 2, dw, dh);
+  target.restore();
+}
+/* FX Studio: trusted local modules, shared canvas pipeline for preview and export. */
+const fxCanvas=document.createElement("canvas"), fxScratch=document.createElement("canvas");
+const fxCtx=fxCanvas.getContext("2d"), fxTmp=fxScratch.getContext("2d");
+const fxNoise=document.createElement("canvas");fxNoise.width=128;fxNoise.height=128;
+{
+  const g=fxNoise.getContext("2d"), im=g.createImageData(128,128);
+  let seed=1234567;
+  for(let i=0;i<im.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=seed>>>24;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}
+  g.putImageData(im,0,0);
+}
+function fxRandom(i){const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);}
+function fxCopy(W,H){fxTmp.setTransform(1,0,0,1,0,0);fxTmp.globalAlpha=1;fxTmp.globalCompositeOperation="source-over";fxTmp.filter="none";fxTmp.clearRect(0,0,W,H);fxTmp.drawImage(fxCanvas,0,0);}
+function fxReplace(g,W,H,fn){fxCopy(W,H);g.clearRect(0,0,W,H);fn(fxScratch);}
+const FX_MODULES = Object.freeze({
+  vignette:{label:"Vignette",group:"Cinéma",icon:"◉",color:"#34344a",run(g,W,H,t,a){const r=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,Math.hypot(W,H)*.52);r.addColorStop(0,"#0000");r.addColorStop(1,"rgba(0,0,0,"+a*.95+")");g.fillStyle=r;g.fillRect(0,0,W,H);}},
+  grain:{label:"Grain argentique",group:"Cinéma",icon:"▧",color:"#554d44",run(g,W,H,t,a){g.globalAlpha=a*.26;g.globalCompositeOperation="soft-light";g.fillStyle=g.createPattern(fxNoise,"repeat");g.translate(Math.floor(t*24)%128,Math.floor(t*17)%128);g.fillRect(-128,-128,W+128,H+128);}},
+  letterbox:{label:"Bandes cinéma",group:"Cinéma",icon:"▤",color:"#282b39",run(g,W,H,t,a){const b=H*.13*a;g.fillStyle="#000";g.fillRect(0,0,W,b);g.fillRect(0,H-b,W,b);}},
+  leak:{label:"Fuite de lumière",group:"Cinéma",icon:"☀",color:"#c36532",run(g,W,H,t,a){const x=W*(.1+.15*Math.sin(t*.8));const r=g.createRadialGradient(x,H*.25,0,x,H*.25,W*.75);r.addColorStop(0,"rgba(255,132,48,"+a*.7+")");r.addColorStop(1,"rgba(255,40,90,0)");g.globalCompositeOperation="screen";g.fillStyle=r;g.fillRect(0,0,W,H);}},
+  bloom:{label:"Glow / diffusion",group:"Cinéma",icon:"✺",color:"#8c638d",run(g,W,H,t,a){fxCopy(W,H);g.globalAlpha=a*.65;g.globalCompositeOperation="screen";g.filter="blur("+Math.max(1,Math.min(W,H)*.018*a)+"px) brightness(115%)";g.drawImage(fxScratch,0,0);}},
+  shake:{label:"Tremblement caméra",group:"Mouvement",icon:"≈",color:"#4a5d81",run(g,W,H,t,a){fxReplace(g,W,H,src=>{const z=1+a*.08;g.translate(W/2+Math.sin(t*35)*W*.018*a,H/2+Math.cos(t*29)*H*.018*a);g.scale(z,z);g.drawImage(src,-W/2,-H/2);});}},
+  zoomPulse:{label:"Zoom pulsé",group:"Mouvement",icon:"⊕",color:"#475baa",run(g,W,H,t,a){fxReplace(g,W,H,src=>{const z=1+a*.16*(.5+.5*Math.sin(t*7));g.translate(W/2,H/2);g.scale(z,z);g.drawImage(src,-W/2,-H/2);});}},
+  mirror:{label:"Miroir horizontal",group:"Mouvement",icon:"⇆",color:"#287b83",run(g,W,H,t,a){fxCopy(W,H);g.globalAlpha=a;g.translate(W,0);g.scale(-1,1);g.drawImage(fxScratch,0,0);}},
+  glitch:{label:"Glitch numérique",group:"Digital",icon:"≋",color:"#922b80",run(g,W,H,t,a){fxCopy(W,H);const frame=Math.floor(t*12);for(let i=0;i<8;i++){const f=fxRandom(frame*13+i),y=Math.floor(f*H),bh=Math.max(2,Math.floor(H*.035*a)),dx=Math.round((fxRandom(frame*17+i+9)-.5)*W*.13*a),sh=Math.min(bh,H-y);if(sh>0)g.drawImage(fxScratch,0,y,W,sh,dx,y,W,sh);}}},
+  chroma:{label:"Déphasage chromatique",group:"Digital",icon:"◈",color:"#b33783",run(g,W,H,t,a){fxCopy(W,H);const dx=W*.025*a;g.globalAlpha=.45*a;g.globalCompositeOperation="screen";g.filter="hue-rotate(95deg) saturate(180%)";g.drawImage(fxScratch,dx,0);g.filter="hue-rotate(-95deg) saturate(180%)";g.drawImage(fxScratch,-dx,0);}},
+  pixel:{label:"Pixelisation",group:"Digital",icon:"▦",color:"#386393",run(g,W,H,t,a){const k=Math.max(2,Math.round(a*35));const w=Math.max(1,Math.round(W/k)),h=Math.max(1,Math.round(H/k));if(fxSmall.width!==w||fxSmall.height!==h){fxSmall.width=w;fxSmall.height=h;}fxSmallCtx.imageSmoothingEnabled=true;fxSmallCtx.clearRect(0,0,w,h);fxSmallCtx.drawImage(fxCanvas,0,0,w,h);g.clearRect(0,0,W,H);g.imageSmoothingEnabled=false;g.drawImage(fxSmall,0,0,W,H);}},
+  vhs:{label:"VHS / scanlines",group:"Digital",icon:"▥",color:"#575c6a",run(g,W,H,t,a){g.fillStyle="rgba(0,0,0,"+a*.35+")";const step=Math.max(3,Math.round(H/240));for(let y=0;y<H;y+=step)g.fillRect(0,y,W,1);g.fillStyle="rgba(60,200,255,"+a*.12+")";g.fillRect(0,((t*H*.3)%H),W,H*.025);}},
+  snow:{label:"Neige",group:"Ambiance",icon:"❄",color:"#567c99",run(g,W,H,t,a){g.fillStyle="#fff";for(let i=0;i<Math.round(95*a);i++){const x=((fxRandom(i+7)+.035*t*(.5+fxRandom(i+30)))%1)*W,y=((fxRandom(i+120)+.08*t*(.5+fxRandom(i+15)))%1)*H;g.globalAlpha=(.25+fxRandom(i+6)*.65)*a;g.beginPath();g.arc(x,y,1+fxRandom(i+18)*Math.min(W,H)*.005,0,Math.PI*2);g.fill();}}},
+  rain:{label:"Pluie",group:"Ambiance",icon:"╱",color:"#315e81",run(g,W,H,t,a){g.strokeStyle="rgba(185,221,255,"+a*.65+")";g.lineWidth=Math.max(1,W/700);g.beginPath();for(let i=0;i<Math.round(130*a);i++){const x=((fxRandom(i+9)+.13*t)%1)*W,y=((fxRandom(i+94)+.85*t)%1)*H;g.moveTo(x,y);g.lineTo(x-W*.009,y+H*.045);}g.stroke();}},
+  bokeh:{label:"Particules lumineuses",group:"Ambiance",icon:"✧",color:"#936339",run(g,W,H,t,a){g.globalCompositeOperation="screen";for(let i=0;i<18;i++){const x=((fxRandom(i+8)+t*.025)%1)*W,y=((fxRandom(i+90)+t*.04)%1)*H,r=(.015+fxRandom(i+1)*.055)*Math.min(W,H);const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,"rgba(255,195,100,"+a*.45+")");grad.addColorStop(1,"rgba(255,120,40,0)");g.fillStyle=grad;g.fillRect(x-r,y-r,2*r,2*r);}}}
+});
+const fxSmall=document.createElement("canvas");
+const fxSmallCtx=fxSmall.getContext("2d");
+function drawClip(c,s,d,alpha=1,offX=0,scale=1){
+  const active=(c.fx||[]).filter(e=>e.on&&e.amount>0&&Object.hasOwn(FX_MODULES,e.id));
+  if(!active.length)return drawClipBase(c,s,d,alpha,offX,scale);
+  const el=els[c.id], m=media[c.media];if(!el||!m||(!el.img&&(!el.el.videoWidth||el.el.readyState<2)))return;
+  const W=cv.width,H=cv.height;
+  if(fxCanvas.width!==W||fxCanvas.height!==H){fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;}
+  fxCtx.setTransform(1,0,0,1,0,0);fxCtx.clearRect(0,0,W,H);
+  drawClipBase(c,s,d,1,offX,scale,fxCtx);
+  for(const e of active){fxCtx.save();try{FX_MODULES[e.id].run(fxCtx,W,H,Math.max(0,T-s),e.amount/100);}finally{fxCtx.restore();}}
+  ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(fxCanvas,0,0);ctx.restore();
+}
+const FX_PRESETS=Object.freeze({
+  "Film cinéma":{filter:"Mat cinéma",fx:[["letterbox",85],["grain",45],["vignette",40]]},
+  "Action dynamique":{filter:"Ciné",fx:[["shake",45],["zoomPulse",30],["bloom",15]]},
+  "Vintage 1980":{filter:"Vieux film",fx:[["vhs",65],["grain",55],["leak",35]]},
+  "Cyberpunk":{filter:"Cyberpunk",fx:[["glitch",50],["chroma",55],["bloom",35]]},
+  "Souvenir doré":{filter:"Golden Hour",fx:[["leak",50],["bokeh",35],["vignette",25]]},
+  "Hiver":{filter:"Froid",fx:[["snow",65],["vignette",25]]},
+  "Nuit pluvieuse":{filter:"Nuit froide",fx:[["rain",60],["bloom",35]]},
+  "Noir dramatique":{filter:"Noir intense",fx:[["grain",50],["letterbox",80],["vignette",60]]},
+  "Social punch":{filter:"Pop social",fx:[["zoomPulse",28],["chroma",20]]},
+  "Rêve lumineux":{filter:"Pastel",fx:[["bloom",65],["bokeh",45]]}
+});
+
+let fxQuery="";
+function fxSelection(){return sel?.kind==="v"?findSel():null;}
+function fxChanged(c){renderAll();const start=layout().starts.get(c.id);if(!playing&&(T<start||T>=start+clipDur(c)))seek(start);draw();}
+function fxPresetData(c){return {schema:"clipix.fx/1",filter:c.filter,adjustments:{...c.f},effects:(c.fx||[]).map(e=>({id:e.id,amount:e.amount,on:e.on}))};}
+function validateFxPreset(p){
+  if(!p||p.schema!=="clipix.fx/1"||!Array.isArray(p.effects)||p.effects.length>24)throw Error("Format de preset invalide");
+  const f=p.adjustments,limits={b:[0,200],c:[0,200],s:[0,300],g:[0,100],sp:[0,100],hue:[-360,360],blur:[0,10]};
+  if(!f||typeof f!=="object")throw Error("Réglages manquants");
+  const adjustments={};for(const [k,[lo,hi]] of Object.entries(limits)){if(typeof f[k]!=="number"||!Number.isFinite(f[k])||f[k]<lo||f[k]>hi)throw Error("Réglage invalide : "+k);adjustments[k]=k==="hue"?((f[k]+180)%360+360)%360-180:f[k];}
+  const effects=p.effects.map(e=>{if(!e||!Object.hasOwn(FX_MODULES,e.id)||typeof e.amount!=="number"||!Number.isFinite(e.amount)||e.amount<0||e.amount>100||typeof e.on!=="boolean")throw Error("Module inconnu ou intensité invalide");return {id:e.id,amount:e.amount,on:e.on};});
+  return {filter:Object.hasOwn(FILTERS,p.filter)?p.filter:"Perso",adjustments,effects};
+}
+function renderFxLibrary(B){
+  const c=fxSelection(), stack=c?.fx||[];
+  B.innerHTML='<h3>FX Studio</h3><p class="hint">'+(c?'Effets appliqués au clip sélectionné.':'Sélectionnez un clip vidéo ou image sur la timeline.')+'</p><input id="fxSearch" type="text" placeholder="Rechercher un effet…" aria-label="Rechercher un effet"><div id="fxCatalog"></div><h3>Presets combinés</h3><div class="fxGrid">'+Object.keys(FX_PRESETS).map((n,i)=>'<button class="fxCard" data-fxp="'+i+'" '+(c?'':'disabled')+'><span class="fxSwatch">✦</span><strong>'+esc(n)+'</strong></button>').join("")+'</div><h3>Chaîne des effets</h3><div class="fxStack">'+(stack.length?stack.map((e,i)=>'<div class="fxRow"><header><strong>'+esc(FX_MODULES[e.id]?.label||e.id)+'</strong><button data-fxup="'+i+'" title="Monter" '+(!i?'disabled':'')+'>↑</button><button data-fxdown="'+i+'" title="Descendre" '+(i===stack.length-1?'disabled':'')+'>↓</button><button data-fxdel="'+i+'" title="Retirer">✕</button></header><label><input type="checkbox" data-fxon="'+i+'" '+(e.on?'checked':'')+'> Actif</label><label>Intensité <input type="range" min="0" max="100" step="1" value="'+e.amount+'" data-fxamt="'+i+'"><span>'+e.amount+'%</span></label></div>').join(""):'<p class="hint">Aucun effet ajouté.</p>')+'</div><div class="fxActions"><button id="fxClear" '+(c?'':'disabled')+'>Vider</button><button id="fxAll" '+(c?'':'disabled')+'>Copier à tous</button><button id="fxSave" '+(c?'':'disabled')+'>Enregistrer JSON</button><button id="fxLoad" '+(c?'':'disabled')+'>Importer JSON</button><input id="fxFile" type="file" accept=".json,application/json" hidden></div><p class="hint">Modules internes uniquement. Les presets JSON ne peuvent pas exécuter de code.</p>';
+  const input=B.querySelector("#fxSearch");input.value=fxQuery;
+  function catalog(){const q=fxQuery.toLocaleLowerCase();const list=Object.entries(FX_MODULES).filter(([id,m])=>(m.label+" "+m.group).toLocaleLowerCase().includes(q));B.querySelector("#fxCatalog").innerHTML=["Cinéma","Mouvement","Digital","Ambiance"].map(group=>{const rows=list.filter(([id,m])=>m.group===group);return rows.length?'<h3>'+group+'</h3><div class="fxGrid">'+rows.map(([id,m])=>'<button class="fxCard" data-fxadd="'+id+'" '+(c?'':'disabled')+'><span class="fxSwatch" style="background:linear-gradient(125deg,#182032,'+m.color+')">'+m.icon+'</span><strong>'+m.label+'</strong></button>').join("")+'</div>':'';}).join("")||'<p class="hint">Aucun résultat.</p>';
+    B.querySelectorAll("[data-fxadd]").forEach(b=>b.onclick=()=>{if(!c||exporting)return;if(stack.length>=24)return toast("24 effets maximum par clip");commit();(c.fx||(c.fx=[])).push({id:b.dataset.fxadd,amount:50,on:true});fxChanged(c);});
+  }
+  input.oninput=()=>{fxQuery=input.value;catalog();};catalog();
+  if(!c)return;
+  B.querySelectorAll("[data-fxp]").forEach(b=>b.onclick=()=>{if(exporting)return;const p=Object.values(FX_PRESETS)[+b.dataset.fxp];if(stack.length&&!confirm("Remplacer la chaîne d’effets actuelle ?"))return;commit();c.filter=p.filter;c.f={...FILTERS[p.filter]};c.fx=p.fx.map(([id,amount])=>({id,amount,on:true}));fxChanged(c);});
+  B.querySelectorAll("[data-fxon]").forEach(b=>b.onchange=()=>{if(exporting)return;commit();stack[+b.dataset.fxon].on=b.checked;fxChanged(c);});
+  B.querySelectorAll("[data-fxamt]").forEach(b=>{let snapshot=null;b.oninput=()=>{if(exporting)return;if(!snapshot)snapshot=JSON.stringify(S);stack[+b.dataset.fxamt].amount=+b.value;b.nextElementSibling.textContent=b.value+"%";draw();};b.onchange=()=>{if(snapshot){past.push(snapshot);if(past.length>100)past.shift();future=[];snapshot=null;renderTimeline();}};});
+  for(const [key,delta] of [["fxup",-1],["fxdown",1]])B.querySelectorAll("[data-"+key+"]").forEach(b=>b.onclick=()=>{if(exporting)return;const i=+b.dataset[key],j=i+delta;if(j<0||j>=stack.length)return;commit();[stack[i],stack[j]]=[stack[j],stack[i]];fxChanged(c);});
+  B.querySelectorAll("[data-fxdel]").forEach(b=>b.onclick=()=>{if(exporting)return;commit();stack.splice(+b.dataset.fxdel,1);fxChanged(c);});
+  B.querySelector("#fxClear").onclick=()=>{if(exporting)return;commit();c.fx=[];fxChanged(c);};
+  B.querySelector("#fxAll").onclick=()=>{if(exporting)return;if(!confirm("Remplacer les effets et la colorimétrie de tous les clips ?"))return;commit();for(const x of S.clips){x.fx=JSON.parse(JSON.stringify(c.fx||[]));x.filter=c.filter;x.f={...c.f};}fxChanged(c);};
+  B.querySelector("#fxSave").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(fxPresetData(c),null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="clipix-preset.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
+  const file=B.querySelector("#fxFile");B.querySelector("#fxLoad").onclick=()=>file.click();
+  file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>65536)throw Error("Fichier trop volumineux");const p=validateFxPreset(JSON.parse(await f.text()));if(fxSelection()!==c||exporting)throw Error("Sélection modifiée");if(stack.length&&!confirm("Remplacer la chaîne d’effets actuelle ?"))return;commit();c.filter=p.filter;c.f=p.adjustments;c.fx=p.effects;fxChanged(c);}catch(e){toast("Preset refusé : "+e.message);}finally{file.value="";}};
 }
 function draw(){
   const W = cv.width, H = cv.height;
@@ -487,8 +608,24 @@ function draw(){
       } else if (c.trans === "fade"){ alpha = q < .5 ? 0 : (q - .5) * 2; if (prev && q < .5){ drawClip(prev, layout().starts.get(prev.id), clipDur(prev), 1 - q * 2); } }
       else if (c.trans === "slide"){ if (prev) drawClip(prev, layout().starts.get(prev.id), clipDur(prev), 1, -W * q); off = W * (1 - q); }
       else if (c.trans === "zoom"){ sc = 0.6 + 0.4 * q; alpha = q; }
+      else if (["wipe","iris","white","flash","vertical","split"].includes(c.trans)){
+        const z=easeOut(q);
+        if(prev)drawClip(prev,layout().starts.get(prev.id),clipDur(prev),1,0,1);
+        ctx.save();
+        if(c.trans==="wipe"||c.trans==="iris"||c.trans==="vertical"||c.trans==="split"){
+          ctx.beginPath();
+          if(c.trans==="wipe")ctx.rect(0,0,W*z,H);
+          else if(c.trans==="iris")ctx.arc(W/2,H/2,Math.hypot(W,H)*.5*z,0,Math.PI*2);
+          else if(c.trans==="vertical")ctx.rect(0,0,W,H*z);
+          else ctx.rect(W*(1-z)/2,0,W*z,H);
+          ctx.clip();drawClip(c,s,d,1,0,1);
+        }else{
+          drawClip(c,s,d,q,0,1);ctx.fillStyle="rgba(255,255,255,"+(Math.sin(Math.PI*q)*(c.trans==="flash"?.9:.65))+")";ctx.fillRect(0,0,W,H);
+        }
+        ctx.restore();alpha=0;
+      }
     }
-    drawClip(c, s, d, alpha, off, sc);
+    if(alpha>0)drawClip(c, s, d, alpha, off, sc);
   }
   for (const x of S.texts) if (T >= x.start && T < x.start + x.dur) drawText(x);
   if (!playing && sel && sel.kind === "t"){ const x = findSel(); if (x && T >= x.start && T < x.start + x.dur && x._box){
@@ -496,19 +633,22 @@ function draw(){
 }
 function drawText(x){
   const W = cv.width, H = cv.height, p = T - x.start, rest = x.start + x.dur - T;
-  let alpha = 1, sc = 1, dy = 0, txt = x.text;
+  let alpha = 1, sc = 1, dy = 0, dx = 0, txt = x.text;
   const ain = clamp(p / .4, 0, 1), aout = clamp(rest / .3, 0, 1);
   if (x.anim === "fade") alpha = Math.min(ain, aout);
   if (x.anim === "pop"){ const q = clamp(p / .35, 0, 1); const k = 1.7; sc = 1 + (k + 1) * Math.pow(q - 1, 3) + k * Math.pow(q - 1, 2); sc = Math.max(sc, .05); alpha = Math.min(1, q * 2) * aout; }
   if (x.anim === "up"){ dy = (1 - easeOut(ain)) * 80; alpha = ain * aout; }
   if (x.anim === "type"){ txt = x.text.slice(0, Math.floor(clamp(p / Math.max(.5, x.dur * .6), 0, 1) * x.text.length)); }
+  if(x.anim==="slideIn"){dx=-(1-easeOut(ain))*W*.5;alpha=ain*aout;}
+  if(x.anim==="pulse"){sc=1+.07*Math.sin(p*8);alpha=ain*aout;}
+  if(x.anim==="flicker"){alpha=ain*aout*(.85+.15*Math.sin(p*15));}
   const lines = txt.split("\n");
   const fs = x.size;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `${x.bold ? "bold " : ""}${fs}px "${x.font}", sans-serif`;
   ctx.textAlign = x.align; ctx.textBaseline = "middle";
-  const cx = x.x * W, cy = x.y * H + dy;
+  const cx = x.x * W + dx, cy = x.y * H + dy;
   ctx.translate(cx, cy); ctx.scale(sc, sc);
   const lh = fs * 1.15, full = x.text.split("\n");
   const tw = Math.max(...full.map(l => ctx.measureText(l).width), 10);
@@ -574,7 +714,7 @@ function renderTimeline(){
   // clips vidéo
   trV.innerHTML = S.clips.map(c => {
     const m = media[c.media] || {}, x = L.starts.get(c.id) * pps, wd = clipDur(c) * pps;
-    const badges = [c.speed !== 1 ? c.speed + "×" : "", c.filter !== "Aucun" ? c.filter : "", c.trans !== "none" ? "⇄" : "", c.mute ? "🔇" : ""].filter(Boolean).join(" ");
+    const badges = [c.speed !== 1 ? c.speed + "×" : "", c.filter !== "Aucun" ? c.filter : "", c.trans !== "none" ? "⇄" : "", c.mute ? "🔇" : "", c.fx?.some(e=>e.on&&e.amount>0) ? "FX" : ""].filter(Boolean).join(" ");
     return `<div class="item v ${isSel("v", c.id) ? "sel" : ""}" data-k="v" data-id="${c.id}" style="left:${x}px;width:${wd}px;background-image:url('${m.thumb || ""}')">
       <div class="h l"></div><span class="lab">${esc(m.name || "?")}</span>${badges ? `<span class="fx">${esc(badges)}</span>` : ""}<div class="h r"></div></div>`;
   }).join("") || `<div class="hint" style="padding:18px 10px">Glissez une vidéo ou une image ici</div>`;
@@ -745,7 +885,8 @@ const ICONS = {
   filter:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/></svg>',
   trans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="8" height="12" rx="1"/><rect x="14" y="6" width="8" height="12" rx="1"/><path d="M10 12h4"/></svg>',
 };
-const TABS = [["media","Médias"],["text","Texte"],["audio","Audio"],["filter","Filtres"],["trans","Transitions"]];
+ICONS.fx='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></svg>';
+const TABS = [["media","Médias"],["text","Texte"],["audio","Audio"],["filter","Filtres"],["trans","Transitions"],["fx","Effets"]];
 let tab = "media";
 function renderTabs(){
   $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ICONS[k]}${l}</button>`).join("");
@@ -757,6 +898,7 @@ function mediaCard(m){
 }
 function renderLib(){
   const B = $("#tabBody"), all = Object.values(media);
+  if (tab === "fx"){ renderFxLibrary(B); return; }
   if (tab === "media" || tab === "audio"){
     const list = all.filter(m => tab === "audio" ? m.type === "audio" : m.type !== "audio");
     B.innerHTML = `<h3>${tab === "audio" ? "Audio" : "Médias"}</h3>
@@ -948,7 +1090,7 @@ $("#bgcol").onchange = e => { commit(); S.bg = e.target.value; };
 $("#zoom").oninput = e => { pps = +e.target.value; renderTimeline(); };
 $("#scroll").addEventListener("wheel", e => { if (e.ctrlKey){ e.preventDefault(); pps = clamp(pps * (e.deltaY < 0 ? 1.15 : .87), 10, 300); $("#zoom").value = pps; renderTimeline(); } }, { passive:false });
 document.addEventListener("keydown", e => {
-  if (e.target.matches("input,textarea,select")) return;
+  if (e.target.matches("input,textarea,select") || document.querySelector("dialog[open]")) return;
   const k = e.key.toLowerCase();
   if (k === " "){ e.preventDefault(); playing ? pause() : play(); }
   else if (k === "s" && !e.ctrlKey) splitAt();
