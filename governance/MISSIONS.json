@@ -1,0 +1,98 @@
+{
+  "schema": "clipix.missions/1",
+  "authority": "Pixel's ASBL / directeur",
+  "coordinator": "ORCHESTRATEUR",
+  "base": "feature/clipix-creator-ui",
+  "agents_running": 0,
+  "missions": [
+    {
+      "id": "CLX-001",
+      "role": "QA-RELEASE",
+      "priority": "P0",
+      "title": "Recette navigateur, mobile et export",
+      "scope": "docs/creator-check.py, CI, revue des journaux",
+      "acceptance": "Vérifier la suite 49650364680; reproduire et corriger toute anomalie sans contourner les assertions. Tester les exports WAV/vidéo, les six dimensions mobiles, l'archive et les nouvelles commandes. Ne pas publier l'APK.",
+      "status": "VALIDEE",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/10",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680",
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650673821"
+      ],
+      "note": "Recette Chromium du périmètre antérieur réussie. Toute modification ultérieure requiert une nouvelle recette."
+    },
+    {
+      "id": "CLX-002",
+      "role": "UX",
+      "priority": "P1",
+      "title": "Workflow guidé et ergonomie",
+      "scope": "UI, accessibilité, aide, responsive",
+      "acceptance": "Audit du parcours import→montage→son→export; limiter les manipulations; proposer des améliorations réellement utiles, sans supprimer les fonctions avancées. Captures Chromium.",
+      "status": "A_REVOIR",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/11",
+      "note": "Guide, repères et contrôle export implémentés; suite antérieure réussie. Revue indépendante UX non effectuée.",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680"
+      ]
+    },
+    {
+      "id": "CLX-003",
+      "role": "VIDEO",
+      "priority": "P1",
+      "title": "Animation et montage vidéo",
+      "scope": "Moteur de rendu, images clés, transitions",
+      "acceptance": "Vérifier interpolation, découpe, sauvegarde des images clés; préparer les courbes de vitesse avec synchronisation audio/vidéo. Ne pas changer le moteur audio sans coordination.",
+      "status": "A_REVOIR",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/12",
+      "note": "Images clés multiples et interpolation validées dans Chromium. Vitesse variable et revue indépendante restent à réaliser.",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680"
+      ]
+    },
+    {
+      "id": "CLX-004",
+      "role": "AUDIO",
+      "priority": "P1",
+      "title": "Voix off et nettoyage audio",
+      "scope": "Microphone local, mixage, traitement audio",
+      "acceptance": "Tester permission, refus, annulation et enregistrement; garantir arrêt du micro et insertion correcte. Étudier réduction de bruit et normalisation, sans envoi externe.",
+      "status": "A_REVOIR",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/13",
+      "note": "Ajout d'analyse RMS/crête, normalisation de crête source et détection/suppression de silences sans décaler les autres pistes. Nouvelle recette en cours. Voix off réelle toujours à vérifier."
+    },
+    {
+      "id": "CLX-005",
+      "role": "AI-LOCAL",
+      "priority": "P2",
+      "title": "Étude IA locale",
+      "scope": "Étude et prototypes isolés, pas de dépendance de production",
+      "acceptance": "Comparer moteurs libres pour sous-titres, segmentation et suivi; documenter licences, téléchargement, RAM, CPU/GPU, temps et confidentialité. Pas de service payant ni installation automatique.",
+      "status": "A_FAIRE",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/14"
+    },
+    {
+      "id": "CLX-006",
+      "role": "ANDROID-DOC",
+      "priority": "P1",
+      "title": "Préparation Android et documentation",
+      "scope": "android/, README, changelog, captures",
+      "acceptance": "Préparer versionCode supérieur à 2, nouvelle icône, signature compatible, recette physique; aucune release avant feu vert QA et autorisation. Documenter les limites du partage et micro WebView.",
+      "status": "A_FAIRE",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/15",
+      "note": "APK Build 2 conservé; pas de publication de la branche Creator actuelle."
+    },
+    {
+      "id": "CLX-007",
+      "role": "QA-RELEASE",
+      "priority": "P0",
+      "title": "Récupération locale du montage",
+      "scope": "IndexedDB et tests de restauration",
+      "acceptance": "Récupérer après rechargement, effacer la copie, éviter le remplacement silencieux, préserver export et mobile.",
+      "status": "VALIDEE",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/16",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49651475113"
+      ],
+      "note": "Récupération opt-in, rechargement, restauration et effacement vérifiés avec régression Chromium complète."
+    }
+  ]
+}

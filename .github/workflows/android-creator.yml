@@ -1,0 +1,90 @@
+name: CLIPIX Creator Android — signed release candidate
+on:
+  push:
+    branches: [feature/clipix-creator-ui]
+    paths:
+      - '.github/workflows/android-creator.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python docs/creator-check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Creator-Android-browser-evidence
+          path: docs/creator-screens/
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile launcher and rebuild Android package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/unsigned build/signed dist
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          TOOLS="$(dirname "$(find "$SDK/build-tools" -type f -name apksigner | sort -V | tail -1)")"
+          JAR="$(find "$SDK/platforms" -type f -name android.jar | sort -V | tail -1)"
+          test -x "$TOOLS/aapt2"
+          test -f "$JAR"
+          "$TOOLS/aapt2" compile --dir android/creator-icon/res -o build/icon.zip
+          "$TOOLS/aapt2" link -I "$JAR" --manifest android/creator-icon/AndroidManifest.xml --min-sdk-version 26 -o build/icon.apk build/icon.zip
+          CODE=$((GITHUB_RUN_NUMBER+2))
+          python3 android/repack.py Clipix.apk index.html build/unsigned/Clipix-Creator.apk --version-code "$CODE" --icon-apk build/icon.apk
+          curl --fail --location --retry 3 --silent --show-error https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar -o build/signer.jar
+          java -jar build/signer.jar --apks build/unsigned/Clipix-Creator.apk --out build/signed
+          cp "$(find build/signed -type f -name '*.apk' -print -quit)" dist/Clipix-Creator.apk
+          "$TOOLS/apksigner" verify --verbose --print-certs Clipix.apk > build/original-signature.txt
+          "$TOOLS/apksigner" verify --verbose --print-certs dist/Clipix-Creator.apk > build/new-signature.txt
+          OLD="$(grep -iE 'certificate.*SHA-?256.*digest' build/original-signature.txt | head -1 | sed 's/.*: *//')"
+          NEW="$(grep -iE 'certificate.*SHA-?256.*digest' build/new-signature.txt | head -1 | sed 's/.*: *//')"
+          test -n "$OLD" && test "$OLD" = "$NEW"
+          unzip -p dist/Clipix-Creator.apk assets/index.html | cmp - index.html
+          unzip -p dist/Clipix-Creator.apk classes.dex | cmp - <(unzip -p Clipix.apk classes.dex)
+          unzip -p dist/Clipix-Creator.apk resources.arsc | cmp - <(unzip -p Clipix.apk resources.arsc)
+          for f in ic_bg ic_fg; do
+            unzip -p dist/Clipix-Creator.apk res/drawable/$f.xml | cmp - <(unzip -p build/icon.apk res/drawable/$f.xml)
+          done
+          "$TOOLS/aapt2" dump badging dist/Clipix-Creator.apk | tee build/badging.txt
+          grep -F "versionCode='$CODE'" build/badging.txt
+          {
+            echo "CLIPIX Creator Studio — APK de test Android, versionCode $CODE."
+            echo "Signature de débogage identique à l'APK d'origine. Ne pas désinstaller l'ancienne version sans sauvegarde."
+            echo "Nouveau logo, moteur HTML de Creator Studio, DEX et table de ressources d'origine inchangés."
+            echo "La recette Chromium ne remplace pas un test sur téléphone Android."
+            echo "Microphone natif et partage direct non validés. Pas de transcription IA, segmentation IA ou publication sociale authentifiée."
+            echo "Sans publicité, sans compte obligatoire, sans filigrane imposé."
+            cat build/new-signature.txt
+          } > dist/INSTALLATION.txt
+          (cd dist && sha256sum Clipix-Creator.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CLIPIX-Creator-Android
+          path: dist/
+  publish:
+    needs: [browser, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CLIPIX-Creator-Android
+          path: dist
+      - name: Publish gated prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="android-creator-test-$((GITHUB_RUN_NUMBER+2))-${GITHUB_SHA:0:7}"
+          gh release create "$TAG" dist/Clipix-Creator.apk dist/INSTALLATION.txt dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "CLIPIX Creator Studio Android — build $((GITHUB_RUN_NUMBER+2))" --notes-file dist/INSTALLATION.txt

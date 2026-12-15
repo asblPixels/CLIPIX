@@ -1,0 +1,262 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+OUT=Path("docs/creator-screens")
+OUT.mkdir(parents=True,exist_ok=True)
+URL=Path("index.html").resolve().as_uri()
+with sync_playwright() as p:
+    browser=p.chromium.launch(headless=True,args=["--autoplay-policy=no-user-gesture-required"])
+    page=browser.new_page(viewport={"width":1440,"height":960},device_scale_factor=1,locale="fr-FR",accept_downloads=True)
+    errors=[]
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.goto(URL)
+    page.locator("#startOverlay").wait_for(state="visible")
+    page.screenshot(path=str(OUT/"01-start.png"))
+    page.locator("#startDemo").click()
+    page.locator("#startOverlay").wait_for(state="hidden",timeout=30000)
+    page.locator("#testDialog").wait_for(state="hidden")
+    assert page.locator("#trV .item").count()==2
+    assert page.evaluate("S.audios[0].at")==0
+    def select_clip():
+        page.locator("#trV .item").first.click(position={"x":30,"y":20})
+        page.evaluate("seek(1.3)")
+    def tab(k):
+        page.locator('#tabs [data-t="'+k+'"]').click()
+    def capture(name):
+        page.wait_for_timeout(250)
+        page.screenshot(path=str(OUT/name),animations="disabled")
+    select_clip()
+    tab("media")
+    page.locator("#mediaSearch").fill("SCÈNE 01")
+    assert page.locator("#mediaGrid .media").count()==1
+    page.locator("#mediaSearch").fill("")
+    capture("02-editor.png")
+    page.locator("#quickProps [data-quick=fit]").click()
+    assert page.evaluate("findSel().fit")=="cover"
+    page.locator("#advancedBtn").click()
+    assert page.locator("[data-k=rotation]").is_visible()
+    page.locator("#advancedBtn").click()
+    tab("filter")
+    page.locator("[data-f='Golden Hour']").click()
+    assert page.evaluate("findSel().filter")=="Golden Hour"
+    capture("03-filters.png")
+    page.locator("#compareBtn").click()
+    assert page.evaluate("compareBefore")
+    page.locator("#compareBtn").click()
+    tab("fx")
+    page.get_by_role("button",name="Pellicule 35 mm").click()
+    assert page.evaluate("findSel().fx.length")==4
+    capture("04-effects.png")
+    tab("grade")
+    page.locator("#gradeLook").select_option(label="Film print chaud")
+    capture("05-color.png")
+    page.locator("#trA .item").first.click(position={"x":30,"y":20})
+    tab("mix")
+    page.locator("#mixPreset").select_option(label="Voix claire")
+    capture("06-audio.png")
+    page.locator("#exportBtn").click()
+    page.locator("[data-deliver-preset=social]").click()
+    assert page.locator("#deliverSize").input_value()=="1080"
+    capture("07-export.png")
+    page.locator("[data-deliver-preset=sound]").click()
+    assert page.locator("#deliverMode").input_value()=="wav"
+    with page.expect_download(timeout=60000) as wav:
+        page.locator("#deliverGo").click()
+    assert wav.value.suggested_filename.endswith(".wav")
+    wav.value.save_as("/tmp/clipix-check.wav")
+    assert Path("/tmp/clipix-check.wav").read_bytes()[:4]==b"RIFF"
+    page.locator("#modal").wait_for(state="hidden")
+    # Real compositing and portable project roundtrip.
+    page.evaluate("""async () => {
+      seek(0.6); setTab("media");
+      const image=document.createElement("canvas");image.width=320;image.height=180;
+      const g=image.getContext("2d");g.fillStyle="#00ff00";g.fillRect(0,0,320,180);g.fillStyle="#ff0000";g.fillRect(120,50,80,80);
+      const b=await new Promise(r=>image.toBlob(r,"image/png"));
+      await importFiles([new File([b],"Fond-vert.png",{type:"image/png"})]);
+      const m=Object.values(media).find(x=>x.name==="Fond-vert.png");addOverlay(m.id,0.6);const o=findSel();o.zoom=1;o.panX=0;o.panY=0;o.keyEnabled=true;renderAll();seek(1);draw();
+      const p=ctx.getImageData(cv.width/2,cv.height/2,1,1).data;
+      if(p[0]<240||p[1]>20)throw Error("Chroma foreground lost");
+      const q=ctx.getImageData(10,10,1,1).data;
+      if(q[1]>220&&q[0]<50)throw Error("Green background remains");
+    }""")
+    assert page.locator("#trO .item").count()==1
+    capture("09-compositing.png")
+    page.evaluate("""async () => {const a=await projectArchive(); const p=await readProject(a);if(p.state.overlays.length!==1||p.state.clips.length!==2||p.bank.size!==4||!p.state.overlays[0].keyEnabled)throw Error("Archive state incomplete");for(const m of p.bank.values())URL.revokeObjectURL(m.url);}""")
+    page.locator("#projectBtn").click()
+    with page.expect_download(timeout=60000) as project:
+        page.locator("#projectSave").click()
+    assert project.value.suggested_filename.endswith(".clipix")
+    project.value.save_as("/tmp/clipix-check.clipix")
+    assert Path("/tmp/clipix-check.clipix").read_bytes()[:8]==b"CLIPIX01"
+    page.on("dialog", lambda d: d.accept())
+    page.evaluate('sel={kind:"o",id:S.overlays[0].id};delSel()')
+    assert page.evaluate("S.overlays.length===0")
+    page.locator("#projectFile").set_input_files("/tmp/clipix-check.clipix")
+    page.wait_for_function('!projectBusy && S.overlays.length===1',timeout=60000)
+    page.locator("#modal").wait_for(state="hidden",timeout=60000)
+    assert page.evaluate("S.overlays.length===1 && S.overlays[0].keyEnabled && Object.keys(media).length===4")
+    # Guidance and keyframe animation.
+    tab("guide")
+    assert page.locator(".guideStep").count()==5
+    capture("15-guide.png")
+    page.locator("#safeBtn").click()
+    assert page.locator("#safeFrame").is_visible()
+    page.locator("#safeBtn").click()
+    assert not page.locator("#safeFrame").is_visible()
+    select_clip()
+    page.locator("#advancedBtn").click()
+    page.locator("#keyTime").fill("0")
+    page.locator("#keyZoom").fill("1")
+    page.locator("#keyAdd").click()
+    page.locator("#keyTime").fill("2")
+    page.locator("#keyZoom").fill("1.6")
+    page.locator("#keyEase").select_option("linear")
+    page.locator("#keyAdd").click()
+    assert page.evaluate("Math.abs(sampleKeyframes(findSel(),1).zoom-1.3)<.001")
+    assert page.locator("#trV .keyMarker").count()==2
+    capture("16-keyframes.png")
+    page.evaluate("""async () => {const a=await projectArchive();const p=await readProject(a);if(p.state.clips[0].keys.length!==2)throw Error("Lost keyframes");for(const m of p.bank.values())URL.revokeObjectURL(m.url);}""")
+    page.locator("#advancedBtn").click()
+    # Social creator tools: catalog, actual transition rendering, masks, subtitles and waveforms.
+    assert page.locator(".brandMark svg").count()==1
+    page.wait_for_function("Object.values(media).some(m=>m.type==='audio'&&m.peaks?.length)",timeout=30000)
+    assert page.locator("#trA .waveform").count()>0
+    page.locator("#trV .joinTransition").first.click()
+    assert page.locator("#transitionGroup").is_visible()
+    page.locator("#transitionGroup").select_option("Caméra")
+    assert page.locator("[data-tr=pushZoom]").is_visible()
+    assert not page.locator("[data-tr=filmBurn]").is_visible()
+    page.locator("#transitionGroup").select_option("Tous")
+    page.locator("[data-tr=filmBurn]").click()
+    assert page.evaluate("findSel().trans")== "filmBurn"
+    page.locator("#trDur").fill("1.2")
+    page.locator("#trDur").dispatch_event("change")
+    assert page.evaluate("findSel().transDur") == 1.2
+    capture("10-transitions.png")
+    page.evaluate("""() => {
+      const old=JSON.stringify(S),time=T,w=cv.width,h=cv.height;
+      cv.width=320;cv.height=180;
+      for(const c of S.clips){delete c.grade;c.fx=[];c.filter="Aucun";c.f={...FILTERS.Aucun};}
+      const c=S.clips[1];c.transDur=.6;T=layout().starts.get(c.id)+.3;
+      for(const k of Object.keys(TRANS)){c.trans=k;draw();}
+      const m=document.createElement("canvas");m.width=100;m.height=100;const g=m.getContext("2d");g.fillStyle="red";g.fillRect(0,0,100,100);
+      applyMask({mask:"ellipse",maskSize:.6},g,100,100);
+      if(g.getImageData(0,0,1,1).data[3]!==0||g.getImageData(50,50,1,1).data[3]!==255)throw Error("Mask alpha invalid");
+      S=JSON.parse(old);cv.width=w;cv.height=h;seek(time);renderAll();
+    }""")
+    tab("captions")
+    page.locator("#captionFile").set_input_files({"name":"exemple.srt","mimeType":"text/plain","buffer":b"1\n00:00:00,500 --> 00:00:01,500\nBonjour\n\n2\n00:00:02,000 --> 00:00:03,000\nClipix\n"})
+    page.wait_for_function("S.texts.filter(x=>x.caption).length===2")
+    assert page.evaluate("captionsSrt().includes('Bonjour')")
+    capture("11-captions.png")
+    with page.expect_download() as srt:
+        page.locator("#captionExport").click()
+    assert srt.value.suggested_filename.endswith(".srt")
+    tab("stickers")
+    page.locator("[data-sticker]").first.click()
+    assert page.evaluate("findSel().text")== "♥"
+    capture("12-stickers.png")
+    tab("templates")
+    assert page.locator("[data-template]").count()==6
+    capture("13-templates.png")
+    page.set_viewport_size({"width":430,"height":932})
+    page.evaluate("closeProps(); seek(1.3)")
+    tab("media")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    capture("08-mobile.png")
+    # Check actual element rectangles, not just document scrollWidth (which can hide clipping).
+    for w,h in [(320,480),(360,640),(390,844),(430,932),(844,390),(932,430)]:
+        page.set_viewport_size({"width":w,"height":h})
+        page.evaluate("closeProps(); seek(1.3)")
+        for ratio in ["9:16","16:9","1:1","4:5"]:
+            page.locator("#ratio").select_option(ratio)
+            page.wait_for_timeout(120)
+            bad=page.evaluate("""() => {
+                const a=[];
+                for(const id of ["app","topbar","ratio","projectBtn","exportBtn","mobileMenu","view","stage","cv","ctrl","tl","tabs","lib"]){
+                    const e=document.getElementById(id),r=e.getBoundingClientRect();
+                    if(r.width>0&&r.height>0&&(r.left<-.5||r.top<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5))a.push(id+":"+JSON.stringify(r.toJSON()));
+                }
+                const c=cv.getBoundingClientRect(),s=document.getElementById("stage").getBoundingClientRect();
+                if(c.left<s.left-.5||c.right>s.right+.5||c.top<s.top-.5||c.bottom>s.bottom+.5)a.push("canvas outside stage");
+                return a;
+            }""")
+            assert not bad, (w,h,ratio,bad)
+        page.locator("#mobileMenu").click()
+        assert page.locator("#mobileOptions").is_visible()
+        page.locator("#mobileClose").click()
+        page.locator("#exportBtn").click()
+        box=page.locator("#deliverDialog").bounding_box()
+        assert box["x"]>=0 and box["y"]>=0 and box["x"]+box["width"]<=w+1 and box["y"]+box["height"]<=h+1,(w,h,box)
+        page.locator("#deliverClose").click()
+        capture("mobile-%sx%s.png"%(w,h))
+    # A real, small video export and the post-export share dialog.
+    page.set_viewport_size({"width":1000,"height":760})
+    page.evaluate("""() => {S.overlays=[];S.texts=[];S.audios=[];S.clips=S.clips.slice(0,1);const c=S.clips[0];c.out=Math.min(c.out,c.in+1);c.fx=[];delete c.grade;c.trans="none";S.ratio="16:9";syncEls();afterLoad();seek(0);}""")
+    page.locator("#exportBtn").click()
+    page.locator("#deliverMode").select_option("video")
+    page.locator("#deliverSize").select_option("360")
+    assert "Taille indicative" in page.locator("#deliverCheck").inner_text()
+    page.locator("#deliverFps").select_option("24")
+    with page.expect_download(timeout=60000) as video:
+        page.locator("#deliverGo").click()
+    assert video.value.suggested_filename.endswith((".mp4",".webm"))
+    video.value.save_as("/tmp/clipix-check-video")
+    assert Path("/tmp/clipix-check-video").stat().st_size>1000
+    page.locator("#shareDialog").wait_for(state="visible")
+    assert page.evaluate("shareFile && shareFile.size>1000")
+    assert page.locator("[data-social]").count()==4
+    capture("14-share.png")
+    page.locator("#shareClose").click()
+    page.wait_for_function("shareFile===null")
+    tab("audio")
+    page.locator("#voiceOpen").click()
+    assert page.locator("#voiceDialog").is_visible()
+    page.locator("#voiceCancel").click()
+    # Analyze a real local PCM source with a known silent interval.
+    page.evaluate("""async () => {
+      const ac=new OfflineAudioContext(1,48000,16000),buf=ac.createBuffer(1,48000,16000),d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++) if(i<16000||i>=32000)d[i]=.25*Math.sin(i*2*Math.PI*440/16000);
+      const analysis=analyzeSignal(buf,0,3),gaps=findSilences(analysis.frames,-45,.6);
+      if(Math.abs(analysis.peak-.25)>.001||gaps.length!==1||Math.abs(gaps[0].start-1)>.051||Math.abs(gaps[0].end-2)>.051)throw Error("Signal analysis mismatch");
+      if(Math.abs(peakVolume(.5,-6)-1.002374)>.002)throw Error("Peak normalization mismatch");
+      const file=new File([pcmWav(buf)],"Silence-test.wav",{type:"audio/wav"});
+      await importFiles([file]);const m=Object.values(media).find(x=>x.name===file.name);seek(0);addMedia(m.id);setTab("mix");
+    }""")
+    page.locator("#audioAssistOpen").click()
+    page.wait_for_function("analysisSession?.result != null",timeout=30000)
+    page.locator("#detectSilence").click()
+    assert page.locator("[data-silence]").count()==1
+    capture("19-audio-assistant.png")
+    page.locator("#removeSilence").click()
+    page.wait_for_function("!document.getElementById('audioAssist').open")
+    assert page.evaluate("S.audios.filter(a=>media[a.media]?.name==='Silence-test.wav').length===2")
+    page.evaluate("undo()")
+    assert page.evaluate("S.audios.filter(a=>media[a.media]?.name==='Silence-test.wav').length===1")
+    page.evaluate("""() => {const a=S.audios.find(a=>media[a.media]?.name==="Silence-test.wav");sel={kind:"a",id:a.id};renderAll();}""")
+    page.locator("#audioAssistOpen").click()
+    page.wait_for_function("analysisSession?.result != null",timeout=30000)
+    page.locator("#applyPeak").click()
+    assert page.evaluate("Math.abs(findSel().volume-2)<.01")
+    # Recovery is opt-in. Test a real browser reload and explicit restoration.
+    page.wait_for_function("recoveryAvailable",timeout=10000)
+    page.locator("#projectBtn").click()
+    assert not page.locator("#recoveryEnable").is_checked()
+    page.locator("#recoveryEnable").check()
+    page.locator("#projectClose").click()
+    assert page.evaluate("saveRecovery(true)")
+    assert page.evaluate("!!recoveryEntry && !recoveryBlocked")
+    page.reload()
+    page.wait_for_function("recoveryAvailable && recoveryBlocked",timeout=15000)
+    assert page.evaluate("S.clips.length===0")
+    assert page.locator("#startRecover").is_visible()
+    page.locator("#startRecover").click()
+    page.wait_for_function("!projectBusy && S.clips.length===1 && !recoveryBlocked",timeout=30000)
+    page.locator("#projectBtn").click()
+    capture("18-recovery.png")
+    page.locator("#recoveryEnable").uncheck()
+    page.locator("#recoveryDelete").click()
+    page.wait_for_function("!recoveryEntry")
+    page.locator("#projectClose").click()
+    if errors: raise RuntimeError("JS page errors: "+" | ".join(errors[:10]))
+    browser.close()
+    print("Creator Studio UI, filter/FX/grade/audio and WAV browser checks passed.")
