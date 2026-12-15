@@ -41,3 +41,16 @@ Syntaxe JavaScript vérifiée ; suite Chromium et captures réelles via GitHub A
 - Boîtes de dialogue limitées à la hauteur et largeur disponibles.
 - Suite de régression : 320×480, 360×640, 390×844, 430×932, 844×390 et 932×430 ; quatre rapports de projet par taille. Vérifie les rectangles des éléments et la fenêtre d'export, pas seulement la largeur du document.
 - Validation précédente des incrustations, du chroma key et de la restauration de projet réussie dans Chromium (run 49646693130). Correctif d'affichage : [nouvelle suite de tests](https://github.com/asblPixels/CLIPIX/actions/runs/49647608627).
+
+## Creator Studio — outils sociaux et nouvelle identité
+
+![Nouveau logo Clipix](docs/clipix-logo.svg)
+
+- Logo vectoriel original intégré à l'interface et au favicon ; l'icône du lanceur Android de l'ancien APK n'a pas changé.
+- 26 transitions actives (plus aucune), durée réglable de 0,1 à 3 secondes limitée à la durée du clip entrant. Recherche, catégories, aperçu limité à la transition et bouton entre deux clips sur la timeline.
+- 26 modules FX et 18 presets combinés ; nouvelles créations : prisme, miniature, affiche graphique, traînées, reflet anamorphique et flash doux.
+- 16 stickers typographiques, 6 modèles de création (format, style, transitions, titre), import/export SRT, saisie manuelle des sous-titres.
+- Masques de forme : ellipse, rectangle, losange, bandes horizontale et verticale, taille/position réglables. Image fixe PNG depuis le lecteur ; forme d'onde audio réelle si la source est décodable et inférieure à 80 Mio.
+- Export : profils Reels/TikTok et YouTube, choix du fichier et légende. Le format du projet n'est pas modifié silencieusement. À la fin de l'export, téléchargement et menu de partage du système si le navigateur prend en charge le partage de fichiers. Sinon : ouvrir le réseau et importer le fichier enregistré. Android WebView peut ne pas prendre en charge le partage système ; le fichier est alors disponible pour import manuel dans le réseau. Aucun compte n'est connecté ; aucune publication automatique par API n'est revendiquée.
+- Correctif mobile : les tests Chromium antérieurs (run 49647777044) ont réussi sur six tailles d'écran et quatre formats vidéo. La suite actuelle ajoute le rendu des transitions, les pixels de masque, l'import/export SRT et un vrai export vidéo suivi du dialogue de partage.
+- Non inclus : transcription IA, détourage IA sans fond uni, bibliothèque propriétaire CapCut, synchronisation cloud, publication OAuth directe et parité complète CapCut. La nouvelle version web conserve l'identité Clipix et les médias locaux.
