@@ -19,6 +19,10 @@ Un éditeur gratuit développé par **Pixel's ASBL**, conçu pour travailler dir
 
 ## 2. Monter une vidéo en cinq étapes
 
+![Interface de montage Clipix Pro Studio dans Chromium](docs/screenshots/01-montage.png)
+
+*Capture réelle du logiciel, avec les médias synthétiques de sa démonstration intégrée.*
+
 1. **Médias** : importer une vidéo ou une image. Cliquer sur **+** pour l'ajouter à la timeline.
 2. **Couper** : cliquer sur un clip, déplacer le curseur temporel, puis cliquer sur **Couper**. Sélectionner la partie inutile et choisir **Supprimer**. Les poignées aux extrémités raccourcissent directement les clips.
 3. **Audio** : importer une musique, placer la tête de lecture au début souhaité et cliquer sur **+**. Ajuster le volume et les fondus dans les propriétés.
@@ -36,7 +40,13 @@ Un éditeur gratuit développé par **Pixel's ASBL**, conçu pour travailler dir
 
 Sur téléphone, toucher un clip puis utiliser le bouton **⚙** pour ouvrir les propriétés ; **✕** revient à la bibliothèque.
 
+![Interface responsive en format mobile dans Chromium](docs/screenshots/06-mobile.png)
+
+*Capture réelle du mode responsive web, pas une capture d'un smartphone Android.*
+
 ## 3. Donner un style cinématographique
+
+![Bibliothèque FX avec un clip et le preset Pellicule 35 mm](docs/screenshots/02-effets.png)
 
 Sélectionner un clip → **Effets** → choisir un preset ou un module. Les modules peuvent être combinés, activés/désactivés, réordonnés et réglés de 0 à 100 %.
 
@@ -47,6 +57,8 @@ Sélectionner un clip → **Effets** → choisir un preset ou un module. Les mod
 Les presets JSON permettent d'enregistrer et de réutiliser les réglages FX et filtres. Ils ne sauvegardent pas encore l'étalonnage avancé, les LUT ou le projet complet.
 
 ## 4. Corriger les couleurs
+
+![Panneau d'étalonnage et histogramme RGB](docs/screenshots/03-couleur.png)
 
 Sélectionner un clip → **Couleur** → choisir un look ou ajuster les curseurs. L'histogramme représente la répartition des couleurs dans l'aperçu.
 
@@ -62,6 +74,8 @@ Sélectionner un clip → **Couleur** → choisir un look ou ajuster les curseur
 
 ## 5. Travailler le son
 
+![Panneau de mixage avec preset Voix claire](docs/screenshots/04-mixage.png)
+
 Sélectionner un média audio ou un clip vidéo → **Mixage**. Choisir un preset ou régler manuellement les graves, médiums, aigus, coupe-bas, panoramique et compresseur. L'indicateur affiche les crêtes du mix.
 
 Pour récupérer le son d'une vidéo : sélectionner le clip à vitesse 1× → propriétés → **Détacher le son**. Le son est placé sur la piste audio et le clip vidéo est mis en sourdine.
@@ -69,6 +83,8 @@ Pour récupérer le son d'une vidéo : sélectionner le clip à vitesse 1× → 
 Pour une voix parlée, essayer le preset **Voix claire**. Pour une musique, utiliser **Musique dynamique** ou **Neutre**.
 
 ## 6. Choisir le format de sortie
+
+![Fenêtre réelle de configuration de l'export](docs/screenshots/05-export.png)
 
 | Besoin | Choix conseillé |
 |---|---|
@@ -96,7 +112,7 @@ Sur ordinateur, le fichier est téléchargé. Sur Android, l'application utilise
 ## État réel de cette version
 
 - Montage de base, recadrage, ajout de musique et export : testés par l'utilisateur sur la version web initiale.
-- Pro Studio : contrôles de calcul LUT, mixage neutre et WAV effectués ; captures Chromium en cours de génération sur la version HTML publiée.
+- Pro Studio : contrôles de calcul LUT, mixage neutre et WAV effectués ; captures réalisées sur la version HTML réellement publiée.
 - Android Build 2 : APK reconstruit, signature V2/V3 et intégrité vérifiées par GitHub Actions. Test sur appareil physique encore nécessaire.
 - Export vidéo en temps réel : garder l'onglet actif ; les performances dépendent du matériel.
 - WAV hors ligne : 15 minutes maximum ; certains fichiers vidéo ne se décodent pas dans ce mode. Utiliser alors l'export audio en temps réel.
