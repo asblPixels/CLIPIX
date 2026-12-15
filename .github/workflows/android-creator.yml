@@ -1,4 +1,4 @@
-name: CLIPIX Creator Android release candidate
+name: CLIPIX Creator Android — signed release candidate
 on:
   push:
     branches: [feature/clipix-creator-ui]
