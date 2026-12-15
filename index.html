@@ -402,11 +402,41 @@ function addText(p){
       Le son passe par Web Audio → enceintes + flux d'export.
    ========================================================= */
 const els = {};               // id d'élément → {el, gain}
-let AC = null, master = null, recDest = null;
+let AC = null, master = null, recDest = null, masterMeter=null;
+const MIX_DEFAULT={low:0,mid:0,high:0,highpass:20,pan:0,threshold:0,ratio:1,makeup:0};
+const MIX_FIELDS=[["low","Graves (dB)",-18,18,.5],["mid","Médiums (dB)",-18,18,.5],["high","Aigus (dB)",-18,18,.5],["highpass","Coupe-bas (Hz)",20,400,5],["pan","Panoramique",-1,1,.05],["threshold","Seuil compresseur (dB)",-60,0,1],["ratio","Ratio compresseur",1,20,.5],["makeup","Gain de sortie (dB)",-12,12,.5]];
+const MIX_PRESETS={"Neutre":{},"Voix claire":{highpass:90,low:-3,mid:3,high:2,threshold:-21,ratio:3,makeup:2},"Podcast":{highpass:110,mid:2,high:1,threshold:-24,ratio:4,makeup:3},"Musique dynamique":{low:2,high:2,threshold:-12,ratio:2},"Réduction des grondements":{highpass:160,low:-5},"Son téléphone":{highpass:300,low:-15,mid:6,high:-12,threshold:-20,ratio:4},"Mix doux":{high:-3,mid:-1,threshold:-18,ratio:2}};
+function makeAudioChain(ac,source,dest){
+ const gain=ac.createGain(),low=ac.createBiquadFilter(),mid=ac.createBiquadFilter(),high=ac.createBiquadFilter(),hp=ac.createBiquadFilter(),comp=ac.createDynamicsCompressor(),makeup=ac.createGain(),pan=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();
+ low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1500;mid.Q.value=.8;high.type="highshelf";high.frequency.value=6000;hp.type="highpass";hp.Q.value=.707;
+ comp.knee.value=12;comp.attack.value=.008;comp.release.value=.15;
+ const dry=ac.createGain(),wet=ac.createGain();source.connect(gain);gain.connect(dry);dry.connect(dest);gain.connect(hp);hp.connect(low);low.connect(mid);mid.connect(high);high.connect(comp);comp.connect(makeup);makeup.connect(pan);pan.connect(wet);wet.connect(dest);
+ const chain={source,gain,low,mid,high,hp,comp,makeup,pan,dry,wet};applyMix(chain,{});return chain;
+}
+function applyMix(chain,item){
+ if(!chain)return;const p={...MIX_DEFAULT,...item.mix};const key=JSON.stringify(p);if(chain.key===key)return;chain.key=key;
+ const active=Object.keys(MIX_DEFAULT).some(k=>p[k]!==MIX_DEFAULT[k]);chain.dry.gain.value=active?0:1;chain.wet.gain.value=active?1:0;chain.low.gain.value=p.low;chain.mid.gain.value=p.mid;chain.high.gain.value=p.high;chain.hp.frequency.value=p.highpass;
+ chain.comp.threshold.value=p.threshold;chain.comp.ratio.value=p.ratio;chain.makeup.gain.value=10**(p.makeup/20);if(chain.pan.pan)chain.pan.pan.value=p.pan;
+}
+function connectMedia(e){const src=AC.createMediaElementSource(e.el);e.chain=makeAudioChain(AC,src,master);e.gain=e.chain.gain;}
+function disconnectMedia(e){if(!e.chain)return;for(const k of ["source","gain","hp","low","mid","high","comp","makeup","pan","dry","wet"])try{e.chain[k].disconnect();}catch(_){}}
+function audioSelection(){const o=findSel();return o&&sel&&(sel.kind==="a"||sel.kind==="v"&&media[o.media]?.type==="video")?o:null;}
+function renderMixer(B){
+ const c=audioSelection(),p={...MIX_DEFAULT,...c?.mix};
+ B.innerHTML='<h3>Mixage audio</h3><canvas id="audioMeter" width="240" height="44" style="width:100%;background:#090b11;border:1px solid #444"></canvas><p class="hint">Crête du mix stéréo (dBFS). '+(c?'Traitement du média sélectionné.':'Sélectionnez une piste audio ou un clip vidéo.')+'</p>'+(c?'<label>Preset audio</label><select id="mixPreset"><option value="">Choisir…</option>'+Object.keys(MIX_PRESETS).map(n=>'<option>'+esc(n)+'</option>').join("")+'</select>'+MIX_FIELDS.map(([k,label,min,max,step])=>'<div class="row"><label>'+label+' <span data-mval="'+k+'">'+p[k]+'</span></label><input type="range" data-mix="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'"></div>').join("")+'<div class="fxActions"><button id="mixReset">Réinitialiser</button><button id="mixAll">Copier aux médias audio</button></div>':'');
+ if(!c)return;
+ B.querySelector("#mixPreset").onchange=e=>{if(!e.target.value||exporting)return;commit();c.mix={...MIX_DEFAULT,...MIX_PRESETS[e.target.value]};applyMix(els[c.id]?.chain,c);renderAll();};
+ B.querySelectorAll("[data-mix]").forEach(b=>{let snap=null;b.oninput=()=>{if(exporting)return;if(!snap)snap=JSON.stringify(S);c.mix={...MIX_DEFAULT,...c.mix,[b.dataset.mix]:+b.value};B.querySelector('[data-mval="'+b.dataset.mix+'"]').textContent=b.value;applyMix(els[c.id]?.chain,c);};b.onchange=()=>{if(snap){past.push(snap);if(past.length>100)past.shift();future=[];snap=null;renderTimeline();}};});
+ B.querySelector("#mixReset").onclick=()=>{if(exporting)return;commit();delete c.mix;applyMix(els[c.id]?.chain,c);renderAll();};
+ B.querySelector("#mixAll").onclick=()=>{if(exporting||!confirm("Copier ce traitement aux clips audio et vidéo ?"))return;commit();for(const x of [...S.audios,...S.clips.filter(x=>media[x.media]?.type==="video")]){x.mix={...MIX_DEFAULT,...c.mix};applyMix(els[x.id]?.chain,x);}renderAll();};
+}
+let lastMeter=0;
+function updateMeter(now){const el=document.getElementById("audioMeter");if(!el||now-lastMeter<80)return;lastMeter=now;let peak=0;if(masterMeter&&playing){const a=new Float32Array(masterMeter.fftSize);masterMeter.getFloatTimeDomainData(a);for(const n of a)peak=Math.max(peak,Math.abs(n));}const db=Math.max(-60,20*Math.log10(Math.max(peak,.001))),g=el.getContext("2d");g.clearRect(0,0,240,44);g.fillStyle="#262c36";g.fillRect(8,8,224,13);g.fillStyle=db>=-1?"#ff5151":db>=-6?"#ffc04c":"#35c58c";g.fillRect(8,8,224*clamp((db+60)/60,0,1),13);g.fillStyle="#e9ebf0";g.font="11px sans-serif";g.fillText(db.toFixed(1)+" dBFS",8,35);g.fillText("-60 / 0",175,35);}
+
 function audioCtx(){
   if (!AC){
     AC = new AudioContext(); master = AC.createGain(); master.connect(AC.destination);
-    recDest = AC.createMediaStreamDestination(); master.connect(recDest);
+    recDest = AC.createMediaStreamDestination(); master.connect(recDest); masterMeter=AC.createAnalyser();masterMeter.fftSize=1024;master.connect(masterMeter);
   }
   if (AC.state === "suspended") AC.resume();
   return AC;
@@ -419,19 +449,19 @@ function getEl(item, kind){
   const el = document.createElement(m.type === "audio" ? "audio" : "video");
   el.src = m.url; el.preload = "auto"; el.playsInline = true; el.crossOrigin = "anonymous";
   e = { el, media:item.media, gain:null };
-  if (AC){ const src = AC.createMediaElementSource(el); e.gain = AC.createGain(); src.connect(e.gain).connect(master); }
+  if (AC) {connectMedia(e);applyMix(e.chain,item);}
   els[item.id] = e; return e;
 }
 function wireAudio(){         // branche Web Audio sur les éléments créés avant le 1er clic
   audioCtx();
   for (const id in els){ const e = els[id]; if (e.img || e.gain) continue;
-    const src = AC.createMediaElementSource(e.el); e.gain = AC.createGain(); src.connect(e.gain).connect(master); }
+    connectMedia(e);const item=[...S.clips,...S.audios].find(x=>x.id===id);if(item)applyMix(e.chain,item); }
 }
 function syncEls(){           // crée les éléments manquants, supprime ceux qui ne servent plus
   const live = new Set();
   for (const c of S.clips){ getEl(c); live.add(c.id); }
   for (const a of S.audios){ getEl(a); live.add(a.id); }
-  for (const id in els) if (!live.has(id)){ if (!els[id].img) els[id].el.pause(); delete els[id]; }
+  for (const id in els) if (!live.has(id)){ if (!els[id].img) {els[id].el.pause();disconnectMedia(els[id]);} delete els[id]; }
 }
 
 /* Positionne chaque élément média au temps T (lecture ou pause) */
@@ -446,7 +476,7 @@ function driveMedia(force){
     if (!active){ if (!e.el.paused) e.el.pause(); continue; }
     const local = c.in + clamp(T - s, 0, d) * c.speed;
     e.el.playbackRate = c.speed;
-    if (e.gain) e.gain.gain.value = c.mute ? 0 : c.volume * crossVol(c, s, d);
+    if (e.gain) {applyMix(e.chain,c);e.gain.gain.value = c.mute ? 0 : c.volume * crossVol(c, s, d);}
     if (force || Math.abs(e.el.currentTime - local) > 0.25) e.el.currentTime = local;
     if (playing && e.el.paused) e.el.play().catch(()=>{});
     if (!playing && !e.el.paused) e.el.pause();
@@ -458,7 +488,7 @@ function driveMedia(force){
     let v = a.volume;
     if (a.fadeIn > 0 && rel < a.fadeIn) v *= rel / a.fadeIn;
     if (a.fadeOut > 0 && d - rel < a.fadeOut) v *= (d - rel) / a.fadeOut;
-    if (e.gain) e.gain.gain.value = v;
+    if (e.gain) {applyMix(e.chain,a);e.gain.gain.value = a.mute ? 0 : v;}
     const local = a.in + rel;
     if (force || Math.abs(e.el.currentTime - local) > 0.25) e.el.currentTime = local;
     if (playing && e.el.paused) e.el.play().catch(()=>{});
@@ -773,7 +803,7 @@ function tick(now){
     updatePH();
   }
   draw();
-  updateScope(now);
+  updateScope(now);updateMeter(now);
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -1068,7 +1098,7 @@ function renderProps(){
     const m = media[o.media];
     P.innerHTML = `<h3>Audio — ${esc(m.name)}</h3>
       ${slider("volume", "Volume", 0, 2, .05, o.volume)}
-      ${slider("fadeIn", "Fondu d'entrée", 0, 5, .1, o.fadeIn, " s")}${slider("fadeOut", "Fondu de sortie", 0, 5, .1, o.fadeOut, " s")}
+      <div class="row"><label><input type="checkbox" data-c="mute" ${o.mute?"checked":""}> Couper le son</label></div>${slider("fadeIn", "Fondu d'entrée", 0, 5, .1, o.fadeIn, " s")}${slider("fadeOut", "Fondu de sortie", 0, 5, .1, o.fadeOut, " s")}
       <div class="row"><button id="fitAudio" style="width:100%">Caler sur la durée de la vidéo</button></div>`;
   }
   P.querySelector("h3").insertAdjacentHTML("afterbegin", '<button class="mobOnly" id="closeProps" style="float:right;padding:2px 9px">✕</button>');
