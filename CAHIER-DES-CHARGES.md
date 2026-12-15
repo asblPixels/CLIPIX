@@ -5,6 +5,13 @@ Version 1.0 — 15 décembre 2026.
 ## Vision
 Éditeur vidéo et audio gratuit de Pixel's ASBL. Prise en main immédiate, workflow familier pour les utilisateurs CapCut et Filmora, outils avancés inspirés de DaVinci Resolve. Identité CLIPIX propre. Fonctionnement local et fichier HTML autonome, puis APK Android stable.
 
+## Principes non négociables — direction
+- Aucun compte obligatoire, aucune publicité, aucun filigrane imposé, aucun abonnement nécessaire aux fonctions locales.
+- Rapidité de démarrage et de montage, interface accessible aux débutants, réglages professionnels disponibles.
+- Préserver les médias sources, traitement local par défaut, aucune télémétrie ni transmission des médias non autorisée.
+- Prévisualisation fidèle à l’export dans les limites du navigateur ; ne pas annoncer un codec, une résolution native ou une performance non mesurée.
+- Automatiser les tâches répétitives avec contrôle et annulation par l’utilisateur.
+
 ## Exigences prioritaires
 | ID | Exigence | Critère de recette |
 |---|---|---|
