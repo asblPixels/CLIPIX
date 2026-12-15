@@ -399,8 +399,8 @@ TEXT_PRESETS.push(
 /* ---------- Historique (annuler / rétablir) ---------- */
 let past = [], future = [];
 function commit(){ past.push(JSON.stringify(S)); if (past.length > 100) past.shift(); future = []; }
-function undo(){ if (!past.length) return; future.push(JSON.stringify(S)); S = JSON.parse(past.pop()); afterLoad(); }
-function redo(){ if (!future.length) return; past.push(JSON.stringify(S)); S = JSON.parse(future.pop()); afterLoad(); }
+function undo(){ if (projectBusy||exporting||!past.length) return; future.push(JSON.stringify(S)); S = JSON.parse(past.pop()); afterLoad(); }
+function redo(){ if (projectBusy||exporting||!future.length) return; past.push(JSON.stringify(S)); S = JSON.parse(future.pop()); afterLoad(); }
 function afterLoad(){ S.overlays ||= []; $("#ratio").value = S.ratio; $("#bgcol").value = S.bg; resize(); if (sel && !findSel()) sel = null; syncEls(); renderAll(); }
 
 /* ---------- Durées et position ---------- */
@@ -435,19 +435,20 @@ function findSel(){
    3. IMPORT DES MÉDIAS (tout reste en local : URL blob)
    ========================================================= */
 async function importFiles(files){
-  if(exporting)return toast("Export en cours");
+  if(projectBusy||exporting)return toast("Opération en cours");
   files = [...files];            // copie : la FileList est vidée ensuite
   for (const f of files){
     const type = f.type.startsWith("video") ? "video" : f.type.startsWith("image") ? "image" : f.type.startsWith("audio") ? "audio" : null;
     if (!type){ toast("Format non reconnu : " + f.name); continue; }
     const m = { id:uid(), type, name:f.name, url:URL.createObjectURL(f), duration:5, thumb:"" };
-    try { await probe(m); } catch(e){ toast("Lecture impossible : " + f.name); continue; }
+    try { await probe(m); } catch(e){ URL.revokeObjectURL(m.url);toast("Lecture impossible : " + f.name); continue; }
     media[m.id] = m;
   }
   renderLib();
 }
 function probe(m){
-  return new Promise((ok, ko) => {
+  return new Promise((resolve,reject) => {
+    const timer=setTimeout(()=>reject(Error("Lecture du média trop longue")),15000),ok=()=>{clearTimeout(timer);resolve();},ko=e=>{clearTimeout(timer);reject(e);};
     if (m.type === "image"){
       const im = new Image(); im.onload = () => { m.w = im.naturalWidth; m.h = im.naturalHeight; m.duration = 3; m.thumb = m.url; m.el = im; ok(); };
       im.onerror = ko; im.src = m.url; return;
@@ -946,7 +947,7 @@ function updatePH(){
 /* ---------- Interactions souris sur la timeline ---------- */
 let drag = null;
 $("#tracks").addEventListener("pointerdown", ev => {
-  if(exporting)return;
+  if(projectBusy||exporting)return;
   const rect = $("#tracks").getBoundingClientRect();
   const xAt = e => e.clientX - rect.left;
   if (ev.target.closest("#ruler") || ev.target.classList.contains("track")){
@@ -1355,14 +1356,14 @@ async function exportWav(o){
 async function saveAndroid(blob, name){
   const B = window.AndroidBridge, CH = 768 * 1024;
   $("#modal").style.display = "flex"; $("#mtxt").textContent = "Enregistrement dans Films/Clipix…"; $("#mbar").style.width = "0";
-  if (!B.begin(name, blob.type)){ $("#modal").style.display = "none"; return toast("Impossible de créer le fichier"); }
+  if (!B.begin(name, blob.type)){ $("#modal").style.display = "none"; toast("Impossible de créer le fichier");return false; }
   for (let o = 0; o < blob.size; o += CH){
     const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(blob.slice(o, o + CH)); });
     B.chunk(b64); $("#mbar").style.width = (o / blob.size * 100) + "%";
   }
   const ok = B.end();
   $("#modal").style.display = "none";
-  toast(ok ? "Vidéo enregistrée dans Films/Clipix ✔" : "Erreur d'enregistrement");
+  toast(ok ? "Fichier enregistré dans Films/Clipix ✔" : "Erreur d’enregistrement");return !!ok;
 }
 
 /* =========================================================
@@ -1382,7 +1383,7 @@ $("#bgcol").onchange = e => { commit(); S.bg = e.target.value; };
 $("#zoom").oninput = e => { pps = +e.target.value; renderTimeline(); };
 $("#scroll").addEventListener("wheel", e => { if (e.ctrlKey){ e.preventDefault(); pps = clamp(pps * (e.deltaY < 0 ? 1.15 : .87), 10, 300); $("#zoom").value = pps; renderTimeline(); } }, { passive:false });
 document.addEventListener("keydown", e => {
-  if (exporting || e.target.matches("input,textarea,select") || document.querySelector("dialog[open]")) return;
+  if (projectBusy || exporting || e.target.matches("input,textarea,select") || document.querySelector("dialog[open]")) return;
   const k = e.key.toLowerCase();
   if (k === " "){ e.preventDefault(); playing ? pause() : play(); }
   else if (k === "s" && !e.ctrlKey) splitAt();
@@ -1526,7 +1527,7 @@ async function projectArchive(){
  const manifest=new TextEncoder().encode(JSON.stringify({schema:"clipix.project/1",title:$("#projectTitle").textContent,time:T,state,media:records,luts}));if(manifest.length>HEADER_LIMIT)throw Error("Projet trop complexe");const prefix=new Uint8Array(12);prefix.set(new TextEncoder().encode(PROJECT_MAGIC));new DataView(prefix.buffer).setUint32(8,manifest.length,true);return new Blob([prefix,manifest,...parts],{type:"application/octet-stream"});
 }
 function projectProgress(on,msg){projectBusy=on;$("#modal").style.display=on?"flex":"none";$("#mtxt").textContent=msg||"";$("#mbar").style.width=on?"30%":"0";$("#mcancel").hidden=on;}
-async function saveProject(){if(projectBusy||exporting)return;pause();projectProgress(true,"Enregistrement du projet…");try{const blob=await projectArchive();const name=outputName()+".clipix";if(window.AndroidBridge){await saveAndroid(blob,name);}else saveOutput(blob,name);toast("Projet enregistré");}catch(e){toast("Projet : "+e.message);}finally{projectProgress(false);}}
+async function saveProject(){if(projectBusy||exporting)return;pause();projectProgress(true,"Enregistrement du projet…");try{const blob=await projectArchive();const name=outputName()+".clipix";if(window.AndroidBridge){if(!await saveAndroid(blob,name))throw Error("Enregistrement Android indisponible");}else saveOutput(blob,name);toast("Projet enregistré");}catch(e){toast("Projet : "+e.message);}finally{projectProgress(false);}}
 async function readProject(file){
  if(file.size<12||file.size>PROJECT_LIMIT+HEADER_LIMIT+12)throw Error("Taille de projet invalide");
  const prefix=new Uint8Array(await file.slice(0,12).arrayBuffer());if(new TextDecoder().decode(prefix.slice(0,8))!==PROJECT_MAGIC)throw Error("Ce fichier n’est pas un projet Clipix");
