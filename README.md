@@ -134,3 +134,9 @@ Sur ordinateur, le fichier est téléchargé. Sur Android, l'application utilise
 Le fichier HTML Pro Studio est disponible sur la branche `release/android-pro-studio`. Le fichier historique à la racine de `main` peut correspondre à une version antérieure : utiliser les liens de téléchargement ci-dessus.
 
 **Pixel's ASBL — Boussu, Belgique** · [asblpixels.be](https://asblpixels.be)
+
+## Gouvernance du développement
+
+[Cahier des charges](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/CAHIER-DES-CHARGES.md) · [Règles des agents](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/AGENTS.md) · [Registre des missions](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/governance/MISSIONS.json) · [Critères de publication](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/governance/RELEASE-GATE.md).
+
+La branche de développement ajoute également un guide interactif en cinq étapes, des repères de cadrage, un contrôle avant export avec estimation de taille, des images clés multiples et une voix off locale (microphone navigateur compatible uniquement). Ces nouveautés restent en validation. Les missions GitHub sont ouvertes mais ne signifient pas que des agents externes sont en cours d'exécution.
