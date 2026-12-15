@@ -238,6 +238,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
  .assetCount{font-size:11px;color:var(--mute);font-weight:500;margin-left:4px}.transPreview{background:linear-gradient(135deg,#40516a 0 49%,#26323f 50%);font-size:26px}.assetCard:disabled .assetPreview{opacity:.55}.assetCard strong{min-height:28px}.assetCard:hover:not(:disabled) .assetPreview{filter:brightness(1.12)} #topbar .sp{min-width:0} @media(max-width:380px){#topbar .logo i,#testBtn{display:none}#topbar .logo{font-size:12px}#ratio{max-width:70px!important}}
  .item.o{background:#a66b35}.overlayAdd{position:absolute;left:35px;top:4px;padding:0;width:26px;height:26px;min-height:26px;background:var(--panel2);color:var(--txt);border-radius:50%;font-size:15px}.overlayAdd:hover{border-color:var(--acc)}
 #tlwrap{--h:41px!important}#heads div{height:var(--h)}@media(max-width:820px){#tlwrap{--h:30px!important}}@media(max-width:820px) and (max-height:640px){#tlwrap{--h:25px!important}}
+#projectDialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;max-width:min(420px,90vw);padding:20px}#projectDialog h2{margin-top:0}#projectDialog .row button{width:100%} @media(max-width:820px){#projectBtn{font-size:10px;padding:3px 4px}#topbar .logo small{display:none}} @media(max-width:380px){#topbar .logo span{display:none}}
 </style>
 </head>
 <body>
@@ -255,7 +256,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
     <input type="color" id="bgcol" value="#000000" title="Couleur de fond" style="width:34px;height:28px;padding:0;border:none;background:none">
     <button id="undo" title="Annuler (Ctrl+Z)">↶</button>
     <button id="redo" title="Rétablir (Ctrl+Y)">↷</button>
-    <button id="testBtn" title="Diagnostic et projet de démonstration" aria-label="Aide et démo">?</button><button id="themeBtn" title="Changer le thème" aria-label="Changer le thème">◐</button>
+    <button id="testBtn" title="Diagnostic et projet de démonstration" aria-label="Aide et démo">?</button><button id="themeBtn" title="Changer le thème" aria-label="Changer le thème">◐</button><button id="projectBtn" title="Ouvrir ou enregistrer un projet">Projet</button><input id="projectFile" type="file" accept=".clipix,application/octet-stream" hidden>
     <button class="primary" id="exportBtn">⬇ Exporter</button>
   </header>
 
@@ -303,7 +304,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
   </section>
 </div>
 
-<div id="modal"><div class="box">
+<dialog id="projectDialog"><h2>Mon projet</h2><p class="hint">Enregistrez le montage et ses médias dans un seul fichier .clipix, puis rouvrez-le pour continuer.</p><div class="row"><button id="projectSave" class="primary">Enregistrer le projet</button></div><div class="row"><button id="projectOpen">Ouvrir un projet</button></div><p class="hint">Fichier local. Limite de 250 Mo de médias par projet dans cette version.</p><button id="projectClose">Fermer</button></dialog><div id="modal"><div class="box">
   <h3 style="margin:0">Exportation en cours…</h3>
   <div class="hint" id="mtxt">La vidéo est lue une fois en temps réel pour être enregistrée. Ne changez pas d'onglet.</div>
   <div class="bar"><i id="mbar"></i></div>
@@ -732,6 +733,7 @@ function renderGrade(B){
 }
 const scopeSource=document.createElement("canvas");scopeSource.width=96;scopeSource.height=54;const scopeCtx=scopeSource.getContext("2d",{willReadFrequently:true});let lastScope=0;
 function updateScope(now){const target=document.getElementById("scope");if(!target||now-lastScope<300||exporting)return;lastScope=now;scopeCtx.drawImage(cv,0,0,96,54);const d=scopeCtx.getImageData(0,0,96,54).data,bins=[new Uint32Array(64),new Uint32Array(64),new Uint32Array(64)];for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)bins[k][d[i+k]>>2]++;const g=target.getContext("2d"),W=target.width,H=target.height;g.clearRect(0,0,W,H);const max=Math.max(1,...bins.flatMap(x=>Array.from(x)));["#ff6464","#70df91","#76aaff"].forEach((col,k)=>{g.strokeStyle=col;g.beginPath();for(let i=0;i<64;i++){const x=i*W/63,y=H-2-bins[k][i]*(H-5)/max;i?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();});}
+function fxScratchCtxReset(W,H){const g=fxScratch.getContext("2d");g.setTransform(1,0,0,1,0,0);g.filter="none";g.globalAlpha=1;g.globalCompositeOperation="source-over";}
 function applyChroma(c,g,W,H){const v=c.keyColor||"#00ff00",kr=parseInt(v.slice(1,3),16)/255,kg=parseInt(v.slice(3,5),16)/255,kb=parseInt(v.slice(5,7),16)/255;const im=g.getImageData(0,0,W,H),d=im.data,tol=c.keyTolerance??.35,soft=Math.max(.01,c.keySoftness??.12);const lum=(kr+kg+kb)/3,kx=kr-lum,ky=kg-lum,kz=kb-lum;for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const r=d[i]/255,gg=d[i+1]/255,b=d[i+2]/255,l=(r+gg+b)/3;const distance=Math.hypot(r-l-kx,gg-l-ky,b-l-kz);const a=clamp((distance-tol)/soft,0,1);d[i+3]*=a;if(a<1&&kg>kr&&kg>kb)d[i+1]=Math.min(d[i+1],Math.max(d[i],d[i+2])+255*a*.15);}g.putImageData(im,0,0);}
 function drawClip(c,s,d,alpha=1,offX=0,scale=1){
   if(compareBefore&&!exporting&&!c.keyEnabled)return drawClipBase({...c,f:FILTERS.Aucun},s,d,alpha,offX,scale);
@@ -741,8 +743,8 @@ function drawClip(c,s,d,alpha=1,offX=0,scale=1){
   const W=cv.width,H=cv.height;
   if(fxCanvas.width!==W||fxCanvas.height!==H){fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;}
   fxCtx.setTransform(1,0,0,1,0,0);fxCtx.clearRect(0,0,W,H);
-  drawClipBase(c,s,d,1,offX,scale,fxCtx);
-  if(c.keyEnabled)applyChroma(c,fxCtx,W,H);
+  drawClipBase(c.keyEnabled||compareBefore&&!exporting?{...c,f:FILTERS.Aucun}:c,s,d,1,offX,scale,fxCtx);
+  if(c.keyEnabled){applyChroma(c,fxCtx,W,H);if(!compareBefore||exporting){fxScratchCtxReset(W,H);const g=fxScratch.getContext("2d");g.clearRect(0,0,W,H);g.drawImage(fxCanvas,0,0);fxCtx.clearRect(0,0,W,H);fxCtx.save();fxCtx.filter=filterCSS(c.f);fxCtx.drawImage(fxScratch,0,0);fxCtx.restore();}}
   if(gradeActive(c)&&(!compareBefore||exporting))applyGrade(c,fxCtx,W,H);
   for(const e of (compareBefore&&!exporting?[]:active)){fxCtx.save();try{FX_MODULES[e.id].run(fxCtx,W,H,Math.max(0,T-s),e.amount/100);}finally{fxCtx.restore();}}
   ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(fxCanvas,0,0);ctx.restore();
@@ -1403,7 +1405,7 @@ $("#split").onpointerdown = e => {
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
   addEventListener("pointermove", mv); addEventListener("pointerup", up);
 };
-window.addEventListener("beforeunload", e => { if (S.clips.length || S.texts.length){ e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (S.clips.length || S.overlays.length || S.texts.length || S.audios.length){ e.preventDefault(); e.returnValue = ""; } });
 
 
 /* Mode test web : ressources synthétiques locales et diagnostic non intrusif. */
@@ -1485,6 +1487,59 @@ function updateCreatorUI(){
 }
 const deliveryPresets={standard:{mode:"video",size:"native",fps:"30",rate:"8",audio:"192"},social:{mode:"video",size:"1080",fps:"30",rate:"8",audio:"192"},high:{mode:"video",size:"1080",fps:"60",rate:"32",audio:"320"},sound:{mode:"wav",sample:"48000"}};
 document.querySelectorAll("[data-deliver-preset]").forEach(b=>b.onclick=()=>{const p=deliveryPresets[b.dataset.deliverPreset];$("#deliverMode").value=p.mode;if(p.size)$("#deliverSize").value=p.size;if(p.fps)$("#deliverFps").value=p.fps;if(p.rate)$("#deliverRate").value=p.rate;if(p.audio)$("#deliverAudioRate").value=p.audio;if(p.sample)$("#deliverSample").value=p.sample;deliverRefresh();$("#deliverCodec").selectedIndex=0;document.querySelectorAll("[data-deliver-preset]").forEach(x=>x.classList.toggle("on",x===b));});
+/* Portable project archive: binary header + JSON manifest + original media blobs. */
+const PROJECT_LIMIT=250*1024*1024, HEADER_LIMIT=32*1024*1024, PROJECT_MAGIC="CLIPIX01";
+let projectBusy=false;
+const projectDialog=$("#projectDialog");
+$("#projectBtn").onclick=()=>{if(!exporting&&!projectBusy)projectDialog.showModal();};
+$("#projectClose").onclick=()=>projectDialog.close();
+$("#projectOpen").onclick=()=>{projectDialog.close();$("#projectFile").click();};
+$("#projectSave").onclick=()=>{projectDialog.close();saveProject();};
+$("#projectFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)await openProject(f);};
+const validId=x=>typeof x==="string"&&/^[a-z0-9_-]{1,48}$/i.test(x)&&!["__proto__","constructor","prototype"].includes(x);
+const safeNum=(x,d,lo,hi)=>typeof x==="number"&&Number.isFinite(x)?clamp(x,lo,hi):d;
+const safeColor=(x,d)=>typeof x==="string"&&/^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(x)?x:d;
+const safeChoice=(x,values,d)=>values.includes(x)?x:d;
+const safeText=(x,d="",n=1000)=>typeof x==="string"?x.slice(0,n):d;
+function cleanMix(m){return Object.fromEntries(MIX_FIELDS.map(([k,l,min,max])=>[k,safeNum(m?.[k],MIX_DEFAULT[k],min,max)]));}
+function cleanGrade(g){return Object.fromEntries(GRADE_FIELDS.map(([k,l,min,max])=>[k,safeNum(g?.[k],GRADE_DEFAULT[k],min,max)]));}
+function cleanProjectState(s,bank,luts){
+ if(!s||!Object.hasOwn(RES,s.ratio))throw Error("Format de projet incorrect");
+ const ids=new Set(),takeId=x=>{if(!validId(x)||ids.has(x))throw Error("Identifiant de montage invalide");ids.add(x);return x;};
+ function list(k){const a=s[k]??[];if(!Array.isArray(a)||a.length>1000)throw Error("Piste invalide");return a;}
+ function av(x,kind){const m=bank.get(x.media);if(!m||(kind!=="a"&&m.type==="audio")||(kind==="a"&&m.type==="image"))throw Error("Média manquant");const max=m.type==="image"?3600:Math.min(86400,m.duration),start=safeNum(x.in,0,0,Math.max(0,max-.05)),end=safeNum(x.out,max,start+.05,max);if(end<=start)throw Error("Durée invalide");
+ const c={id:takeId(x.id),media:x.media,in:start,out:end,volume:safeNum(x.volume,1,0,2),mute:!!x.mute,fadeIn:safeNum(x.fadeIn,0,0,5),fadeOut:safeNum(x.fadeOut,0,0,5)};
+ if(x.mix)c.mix=cleanMix(x.mix);if(kind!=="v")c.at=safeNum(x.at,0,0,36000);if(kind==="a")return c;
+ Object.assign(c,{speed:safeNum(x.speed,1,.25,4),fit:safeChoice(x.fit,["contain","cover"],"contain"),zoom:safeNum(x.zoom,1,.1,3),rotation:safeNum(x.rotation,0,-180,180),panX:safeNum(x.panX,0,-100,100),panY:safeNum(x.panY,0,-100,100),opacity:safeNum(x.opacity,1,0,1),flipX:!!x.flipX,flipY:!!x.flipY,kb:!!x.kb,keyEnabled:!!x.keyEnabled,keyColor:safeColor(x.keyColor,"#00ff00"),keyTolerance:safeNum(x.keyTolerance,.35,0,1.3),keySoftness:safeNum(x.keySoftness,.12,.01,.5),filter:safeChoice(x.filter,[...Object.keys(FILTERS),"Perso"],"Aucun"),trans:kind==="o"?"none":safeChoice(x.trans,Object.keys(TRANS),"none")});
+ const limits={b:[0,200],c:[0,200],s:[0,300],g:[0,100],sp:[0,100],hue:[-180,180],blur:[0,10]};c.f=Object.fromEntries(Object.entries(limits).map(([k,[lo,hi]])=>[k,safeNum(x.f?.[k],FILTERS.Aucun[k],lo,hi)]));
+ if(x.grade)c.grade=cleanGrade(x.grade);if(x.lut){if(!luts.has(x.lut))throw Error("LUT manquante");c.lut=x.lut;}
+ if(Array.isArray(x.fx))c.fx=x.fx.slice(0,24).filter(e=>e&&Object.hasOwn(FX_MODULES,e.id)).map(e=>({id:e.id,amount:safeNum(e.amount,50,0,100),on:!!e.on}));
+ if(x.motion)c.motion={endZoom:safeNum(x.motion.endZoom,1,.5,3),endX:safeNum(x.motion.endX,0,-100,100),endY:safeNum(x.motion.endY,0,-100,100),endRotation:safeNum(x.motion.endRotation,0,-180,180),ease:safeChoice(x.motion.ease,["smooth","linear"],"smooth")};return c;}
+ const state={ratio:s.ratio,bg:safeColor(s.bg,"#000000"),clips:list("clips").map(x=>av(x,"v")),overlays:list("overlays").map(x=>av(x,"o")),audios:list("audios").map(x=>av(x,"a")),texts:list("texts").map(x=>({id:takeId(x.id),text:safeText(x.text,"Texte",5000),start:safeNum(x.start,0,0,36000),dur:safeNum(x.dur,3,.05,3600),x:safeNum(x.x,.5,0,1),y:safeNum(x.y,.5,0,1),size:safeNum(x.size,70,16,260),color:safeColor(x.color,"#ffffff"),stroke:safeColor(x.stroke,"#000000"),sw:safeNum(x.sw,0,0,15),bg:x.bg?safeColor(x.bg,""):"",font:safeChoice(x.font,FONTS,"Verdana"),anim:safeChoice(x.anim,Object.keys(ANIMS),"none"),glow:!!x.glow,bold:!!x.bold,align:safeChoice(x.align,["left","center","right"],"center")}))};
+ if(state.clips.reduce((a,c)=>a+clipDur(c),0)>36000)throw Error("Timeline trop longue");return state;
+}
+async function projectArchive(){
+ const state=JSON.parse(JSON.stringify(S));for(const t of state.texts)delete t._box;
+ const list=Object.values(media),parts=[],records=[],luts=[];let total=0;
+ for(const m of list){const b=await fetch(m.url).then(r=>r.blob());total+=b.size;if(total>PROJECT_LIMIT)throw Error("Limite de 250 Mo dépassée");records.push({id:m.id,name:m.name,type:m.type,mime:b.type,bytes:b.size});parts.push(b);}
+ for(const id of new Set([...state.clips,...state.overlays].map(x=>x.lut).filter(Boolean))){const l=lutBank.get(id);if(!l)throw Error("LUT manquante");luts.push({id,size:l.size,min:l.min,max:l.max,title:l.title,values:Array.from(l.values)});}
+ const manifest=new TextEncoder().encode(JSON.stringify({schema:"clipix.project/1",title:$("#projectTitle").textContent,time:T,state,media:records,luts}));if(manifest.length>HEADER_LIMIT)throw Error("Projet trop complexe");const prefix=new Uint8Array(12);prefix.set(new TextEncoder().encode(PROJECT_MAGIC));new DataView(prefix.buffer).setUint32(8,manifest.length,true);return new Blob([prefix,manifest,...parts],{type:"application/octet-stream"});
+}
+function projectProgress(on,msg){projectBusy=on;$("#modal").style.display=on?"flex":"none";$("#mtxt").textContent=msg||"";$("#mbar").style.width=on?"30%":"0";$("#mcancel").hidden=on;}
+async function saveProject(){if(projectBusy||exporting)return;pause();projectProgress(true,"Enregistrement du projet…");try{const blob=await projectArchive();const name=outputName()+".clipix";if(window.AndroidBridge){await saveAndroid(blob,name);}else saveOutput(blob,name);toast("Projet enregistré");}catch(e){toast("Projet : "+e.message);}finally{projectProgress(false);}}
+async function readProject(file){
+ if(file.size<12||file.size>PROJECT_LIMIT+HEADER_LIMIT+12)throw Error("Taille de projet invalide");
+ const prefix=new Uint8Array(await file.slice(0,12).arrayBuffer());if(new TextDecoder().decode(prefix.slice(0,8))!==PROJECT_MAGIC)throw Error("Ce fichier n’est pas un projet Clipix");
+ const length=new DataView(prefix.buffer).getUint32(8,true);if(!length||length>HEADER_LIMIT||12+length>file.size)throw Error("En-tête invalide");
+ const m=JSON.parse(await file.slice(12,12+length).text());if(m.schema!=="clipix.project/1"||!Array.isArray(m.media)||m.media.length>500||!Array.isArray(m.luts)||m.luts.length>20)throw Error("Format non pris en charge");
+ const bank=new Map(),luts=new Map();let offset=12+length;
+ try{for(const r of m.media){if(!validId(r.id)||bank.has(r.id)||!["image","audio","video"].includes(r.type)||!Number.isSafeInteger(r.bytes)||r.bytes<=0||offset+r.bytes>file.size||typeof r.mime!=="string"||!r.mime.startsWith(r.type+"/")||! /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(r.mime))throw Error("Média invalide");const x={id:r.id,type:r.type,name:safeText(r.name,"Média",250),url:URL.createObjectURL(file.slice(offset,offset+r.bytes,r.mime)),duration:5,thumb:""};offset+=r.bytes;bank.set(x.id,x);await probe(x);if(!Number.isFinite(x.duration)||x.duration<=0)throw Error("Durée média invalide");}
+ if(offset!==file.size)throw Error("Taille incohérente");
+ for(const l of m.luts){if(!validId(l.id)||luts.has(l.id)||!Number.isInteger(l.size)||l.size<2||l.size>65||!Array.isArray(l.values)||l.values.length!==l.size**3*3||!l.values.every(v=>Number.isFinite(v)&&Math.abs(v)<100)||![l.min,l.max].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite))||l.min.some((v,i)=>v>=l.max[i]))throw Error("LUT invalide");luts.set(l.id,{size:l.size,min:l.min,max:l.max,title:safeText(l.title,"LUT",100),values:Float32Array.from(l.values)});}
+ const state=cleanProjectState(m.state,bank,luts);return {state,bank,luts,title:safeText(m.title,"Projet Clipix",80),time:safeNum(m.time,0,0,36000)};
+ }catch(e){for(const x of bank.values())URL.revokeObjectURL(x.url);throw e;}
+}
+async function openProject(file){if(projectBusy||exporting)return;if(totalDur()&&!confirm("Remplacer le montage actuel ? Enregistrez-le d’abord si nécessaire."))return;pause();projectProgress(true,"Ouverture du projet…");try{const p=await readProject(file);for(const id in els){if(!els[id].img){els[id].el.pause();disconnectMedia(els[id]);}delete els[id];}for(const id in media){URL.revokeObjectURL(media[id].url);delete media[id];}for(const [id,m] of p.bank)media[id]=m;lutBank.clear();for(const [id,l] of p.luts)lutBank.set(id,l);S=p.state;sel=null;past=[];future=[];T=0;$("#projectTitle").textContent=p.title;$("#deliverName").value=p.title;afterLoad();seek(p.time);toast("Projet restauré");}catch(e){toast("Projet : "+e.message);}finally{projectProgress(false);}}
 resize(); renderTabs(); renderAll();
 </script>
 </body>
