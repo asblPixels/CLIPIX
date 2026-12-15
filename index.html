@@ -459,7 +459,7 @@ function getEl(item, kind){
   if (e && e.media === item.media) return e;
   const m = media[item.media]; if (!m) return null;
   if (m.type === "image"){ e = { el:m.el, media:item.media, img:true }; els[item.id] = e; return e; }
-  const el = document.createElement(m.type === "audio" ? "audio" : "video");
+  const el = document.createElement(m.type === "audio" || kind==="audio" ? "audio" : "video");
   el.src = m.url; el.preload = "auto"; el.playsInline = true; el.crossOrigin = "anonymous";
   e = { el, media:item.media, gain:null };
   if (AC) {connectMedia(e);applyMix(e.chain,item);}
@@ -473,7 +473,7 @@ function wireAudio(){         // branche Web Audio sur les éléments créés av
 function syncEls(){           // crée les éléments manquants, supprime ceux qui ne servent plus
   const live = new Set();
   for (const c of S.clips){ getEl(c); live.add(c.id); }
-  for (const a of S.audios){ getEl(a); live.add(a.id); }
+  for (const a of S.audios){ getEl(a,"audio"); live.add(a.id); }
   for (const id in els) if (!live.has(id)){ if (!els[id].img) {els[id].el.pause();disconnectMedia(els[id]);} delete els[id]; }
 }
 
@@ -489,7 +489,7 @@ function driveMedia(force){
     if (!active){ if (!e.el.paused) e.el.pause(); continue; }
     const local = c.in + clamp(T - s, 0, d) * c.speed;
     e.el.playbackRate = c.speed;
-    if (e.gain) {applyMix(e.chain,c);e.gain.gain.value = c.mute ? 0 : c.volume * crossVol(c, s, d);}
+    if (e.gain) {applyMix(e.chain,c);const rel=clamp(T-s,0,d);let v=c.volume*crossVol(c,s,d);if(c.fadeIn>0&&rel<c.fadeIn)v*=rel/c.fadeIn;if(c.fadeOut>0&&d-rel<c.fadeOut)v*=(d-rel)/c.fadeOut;e.gain.gain.value = c.mute ? 0 : v;}
     if (force || Math.abs(e.el.currentTime - local) > 0.25) e.el.currentTime = local;
     if (playing && e.el.paused) e.el.play().catch(()=>{});
     if (!playing && !e.el.paused) e.el.pause();
@@ -536,15 +536,17 @@ function drawClipBase(c, s, d, alpha, offX, scale, target=ctx){
   if (!sw || !sh) return;
   const W = cv.width, H = cv.height;
   let k = c.fit === "cover" ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
-  k *= c.zoom * (scale || 1);
+  let zoom=c.zoom,px=c.panX||0,py=c.panY||0,rotation=c.rotation||0;
+  if(c.motion){let q=clamp((T-s)/Math.max(d,.001),0,1);if(c.motion.ease==="smooth")q=q*q*(3-2*q);const lerp=(a,b)=>a+(b-a)*q;zoom=lerp(zoom,c.motion.endZoom);px=lerp(px,c.motion.endX);py=lerp(py,c.motion.endY);rotation=lerp(rotation,c.motion.endRotation);}
+  k *= zoom * (scale || 1);
   if (c.kb){ const p = clamp((T - s) / d, 0, 1); k *= 1 + 0.15 * p; }   // effet Ken Burns
   const dw = sw * k, dh = sh * k;
   target.save();
   target.globalAlpha = alpha;
   target.filter = filterCSS(c.f);
-  if(c.rotation||c.panX||c.panY||c.flipX||c.flipY){
-    target.translate(W/2+(offX||0)+(c.panX||0)*W/100,H/2+(c.panY||0)*H/100);
-    target.rotate((c.rotation||0)*Math.PI/180);target.scale(c.flipX?-1:1,c.flipY?-1:1);
+  if(rotation||px||py||c.flipX||c.flipY){
+    target.translate(W/2+(offX||0)+px*W/100,H/2+py*H/100);
+    target.rotate(rotation*Math.PI/180);target.scale(c.flipX?-1:1,c.flipY?-1:1);
     target.drawImage(src,-dw/2,-dh/2,dw,dh);
   }else target.drawImage(src, (W - dw) / 2 + (offX || 0), (H - dh) / 2, dw, dh);
   target.restore();
@@ -1093,6 +1095,8 @@ function renderProps(){
       ${slider("f.sp", "Sépia", 0, 100, 1, o.f.sp, "%")}${slider("f.blur", "Flou", 0, 10, .5, o.f.blur, "px")}
       <button id="resetF" style="width:100%">Réinitialiser</button></div>`;
     P.querySelector("[data-s=fit]").value = o.fit;
+    P.insertAdjacentHTML("beforeend",trimControls(o,m)+(m.type==="video"?'<div class="sec"><h3>Audio du clip</h3>'+slider("fadeIn","Fondu entrée",0,5,.1,o.fadeIn||0," s")+slider("fadeOut","Fondu sortie",0,5,.1,o.fadeOut||0," s")+'<button id="detachAudio" style="width:100%">Détacher le son</button></div>':''));
+    P.insertAdjacentHTML("beforeend",motionControls(o));
   } else if (sel.kind === "t"){
     P.innerHTML = `<h3>Texte</h3>
       <div class="row"><textarea data-t="text" rows="3">${esc(o.text)}</textarea></div>
@@ -1115,9 +1119,22 @@ function renderProps(){
       <div class="row"><label><input type="checkbox" data-c="mute" ${o.mute?"checked":""}> Couper le son</label></div>${slider("fadeIn", "Fondu d'entrée", 0, 5, .1, o.fadeIn, " s")}${slider("fadeOut", "Fondu de sortie", 0, 5, .1, o.fadeOut, " s")}
       <div class="row"><button id="fitAudio" style="width:100%">Caler sur la durée de la vidéo</button></div>`;
   }
+  if(sel.kind==="a")P.insertAdjacentHTML("beforeend",trimControls(o,media[o.media]));
   P.querySelector("h3").insertAdjacentHTML("afterbegin", '<button class="mobOnly" id="closeProps" style="float:right;padding:2px 9px">✕</button>');
   $("#closeProps").onclick = closeProps;
-  bindProps(o);
+  bindProps(o);bindProEdits(o,P);
+}
+function trimControls(o,m){
+ const max=m.type==="image"?Math.max(20,o.out):m.duration;
+ return '<div class="sec"><h3>Points de montage</h3><div class="row"><label>Entrée source (s)</label><input id="trimIn" type="number" min="0" max="'+max+'" step=".01" value="'+o.in.toFixed(2)+'"></div><div class="row"><label>Sortie source (s)</label><input id="trimOut" type="number" min="0" max="'+max+'" step=".01" value="'+o.out.toFixed(2)+'"></div><button id="trimApply">Appliquer</button></div>';
+}
+const MOTION_DEFAULT={endX:0,endY:0,endZoom:1,endRotation:0,ease:"smooth"};
+function motionControls(o){const p={...MOTION_DEFAULT,...o.motion};return '<div class="sec"><h3>Animation de mouvement</h3><p class="hint">Interpolation du cadrage actuel vers les valeurs finales sur la durée du clip.</p><label><input type="checkbox" id="motionOn" '+(o.motion?'checked':'')+'> Activer</label><div class="row"><label>Zoom final</label><input id="motionZoom" type="number" min=".5" max="3" step=".05" value="'+p.endZoom+'"></div><div class="row"><label>Position X finale (%)</label><input id="motionX" type="number" min="-100" max="100" step="1" value="'+p.endX+'"></div><div class="row"><label>Position Y finale (%)</label><input id="motionY" type="number" min="-100" max="100" step="1" value="'+p.endY+'"></div><div class="row"><label>Rotation finale</label><input id="motionRotation" type="number" min="-180" max="180" step="1" value="'+p.endRotation+'"></div><select id="motionEase"><option value="smooth" '+(p.ease==="smooth"?'selected':'')+'>Doux</option><option value="linear" '+(p.ease==="linear"?'selected':'')+'>Linéaire</option></select><button id="motionApply">Appliquer mouvement</button></div>';}
+function bindProEdits(o,P){
+ const get=id=>P.querySelector("#"+id);
+ if(get("trimApply"))get("trimApply").onclick=()=>{if(exporting)return;const m=media[o.media],max=m.type==="image"?Math.max(20,o.out):m.duration,from=Number(get("trimIn").value),to=Number(get("trimOut").value);if(!Number.isFinite(from)||!Number.isFinite(to)||from<0||to>max+.011||to-from<.05)return toast("Points de montage invalides");commit();o.in=from;o.out=Math.min(to,max);renderAll();seek(T);};
+ if(get("motionApply"))get("motionApply").onclick=()=>{if(exporting)return;const fields=["motionZoom","motionX","motionY","motionRotation"].map(id=>Number(get(id).value));if(!fields.every(Number.isFinite))return toast("Valeurs invalides");commit();if(get("motionOn").checked)o.motion={endZoom:clamp(fields[0],.5,3),endX:clamp(fields[1],-100,100),endY:clamp(fields[2],-100,100),endRotation:clamp(fields[3],-180,180),ease:get("motionEase").value};else delete o.motion;fxChanged(o);};
+ if(get("detachAudio"))get("detachAudio").onclick=()=>{if(exporting)return;if(o.mute)return toast("Le son du clip est déjà coupé");if(o.speed!==1)return toast("Rétablissez une vitesse de 1× avant de détacher le son");commit();const a={id:uid(),media:o.media,at:layout().starts.get(o.id),in:o.in,out:o.out,volume:o.volume,fadeIn:o.fadeIn||0,fadeOut:o.fadeOut||0,mix:o.mix?{...o.mix}:undefined};S.audios.push(a);o.mute=true;sel={kind:"a",id:a.id};syncEls();renderAll();seek(T);toast("Son détaché sur la piste audio");};
 }
 function bindProps(o){
   const P = $("#props");
@@ -1223,7 +1240,7 @@ async function exportWav(o){
    const buf=decoded.get(a.media),source=offline.createBufferSource();source.buffer=buf;const speed=a.video?a.speed:1;source.playbackRate.value=speed;
    const chain=makeAudioChain(offline,source,offline.destination);applyMix(chain,a);const v=a.volume??1,offset=Math.max(0,a.in),length=Math.min(a.out-a.in,buf.duration-offset);if(length<=0)continue;
    const at=a.at,end=at+length/speed,span=end-at;
-   const fadeIn=Math.min(span/2,a.video&&a.trans==="cross"?XD:(a.fadeIn||0)),fadeOut=Math.min(span/2,a.fadeOut||0);
+   const fadeIn=Math.min(span/2,Math.max(a.video&&a.trans==="cross"?XD:0,a.fadeIn||0)),fadeOut=Math.min(span/2,a.fadeOut||0);
    chain.gain.gain.setValueAtTime(fadeIn?0:v,at);if(fadeIn)chain.gain.gain.linearRampToValueAtTime(v,at+fadeIn);if(fadeOut){chain.gain.gain.setValueAtTime(v,end-fadeOut);chain.gain.gain.linearRampToValueAtTime(0,end);}
    source.start(at,offset,length);$("#mbar").style.width=(40*(i+1)/Math.max(1,items.length))+"%";
   }
