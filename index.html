@@ -935,6 +935,7 @@ function updatePH(){
 /* ---------- Interactions souris sur la timeline ---------- */
 let drag = null;
 $("#tracks").addEventListener("pointerdown", ev => {
+  if(exporting)return;
   const rect = $("#tracks").getBoundingClientRect();
   const xAt = e => e.clientX - rect.left;
   if (ev.target.closest("#ruler") || ev.target.classList.contains("track")){
@@ -1026,6 +1027,7 @@ function showDropMark(idx, skipId){
 
 /* ---------- Édition : couper, supprimer, dupliquer ---------- */
 function splitAt(){
+  if(exporting)return;
   // coupe l'élément sélectionné (ou le clip sous la tête de lecture)
   let k = sel && sel.kind, o = findSel();
   if (!o || (k === "v" && clipAt(T)?.c.id !== o.id)){ const cur = clipAt(T); if (!cur) return toast("Rien à couper ici"); k = "v"; o = cur.c; }
@@ -1045,11 +1047,13 @@ function splitAt(){
   syncEls(); renderAll(); seek(T);
 }
 function delSel(){
+  if(exporting)return;
   if (!sel) return; commit();
   const k = sel.kind === "v" ? "clips" : sel.kind === "t" ? "texts" : "audios";
   S[k] = S[k].filter(x => x.id !== sel.id); sel = null; syncEls(); renderAll(); seek(T);
 }
 function dupSel(){
+  if(exporting)return;
   const o = findSel(); if (!o) return; commit();
   const b = JSON.parse(JSON.stringify(o)); b.id = uid();
   if (sel.kind === "v") S.clips.splice(S.clips.indexOf(o) + 1, 0, b);
@@ -1347,7 +1351,7 @@ async function saveAndroid(blob, name){
 /* =========================================================
    11. ÉVÉNEMENTS GÉNÉRAUX
    ========================================================= */
-$("#file").onchange = async e => { const auto=startAutoImport;startAutoImport=false;const before=new Set(Object.keys(media));const files=[...e.target.files];e.target.value="";await importFiles(files);if(auto&&!exporting){const imported=Object.values(media).filter(m=>!before.has(m.id)&&m.type!=="audio");if(!S.clips.length)for(const m of imported)addMedia(m.id);if(S.clips.length)seek(0);} };
+$("#file").onchange = async e => { const auto=startAutoImport;startAutoImport=false;const before=new Set(Object.keys(media));const files=[...e.target.files];e.target.value="";await importFiles(files);if(auto&&!exporting){const imported=Object.values(media).filter(m=>!before.has(m.id)&&m.type!=="audio");if(!S.clips.length)for(const m of imported)addMedia(m.id);if(S.clips.length){sel={kind:"v",id:S.clips[0].id};seek(0);renderAll();}} };
 $("#playBtn").onclick = () => playing ? pause() : play();
 $("#toStart").onclick = () => seek(0);
 $("#toEnd").onclick = () => seek(totalDur());
@@ -1427,7 +1431,7 @@ document.getElementById("demoBtn").onclick=async()=>{
     for(const f of files){const m={id:uid(),type:f.type.startsWith("image/")?"image":"audio",name:f.name,url:URL.createObjectURL(f),duration:5,thumb:""};try{await probe(m);}catch(e){URL.revokeObjectURL(m.url);throw e;}items.push(m);}
     if(S.clips.length||S.texts.length||S.audios.length||exporting){for(const m of items)URL.revokeObjectURL(m.url);throw new Error("Timeline modifiée pendant la préparation");}
     pause();seek(0);commit();S.ratio="16:9";document.getElementById("ratio").value=S.ratio;resize();
-    for(const m of items){media[m.id]=m;addMedia(m.id);}
+    for(const m of items){media[m.id]=m;if(m.type==="audio")seek(0);addMedia(m.id);}seek(0);
     S.audios[S.audios.length-1].volume=.35;
     addText({...TEXT_PRESETS[0],text:"Clipix — Démo"});
     seek(0);renderAll();testDialog.close();toast("Démo prête : 6 secondes");
