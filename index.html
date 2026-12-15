@@ -273,7 +273,7 @@ const FILTERS = {             // préréglages de filtres
   "Éclat":   {b:110,c:115,s:125,g:0,sp:0,hue:0,blur:0},
   "Rétro":   {b:105,c:90,s:80,g:0,sp:45,hue:0,blur:0},
   "N&B":     {b:100,c:120,s:0,g:100,sp:0,hue:0,blur:0},
-  "Froid":   {b:100,c:105,s:110,g:0,sp:0,hue:190,blur:0},
+  "Froid":   {b:100,c:105,s:110,g:0,sp:0,hue:-170,blur:0},
   "Chaud":   {b:105,c:105,s:120,g:0,sp:25,hue:-10,blur:0},
   "Rêve":    {b:115,c:85,s:110,g:0,sp:10,hue:0,blur:1.5},
   "Ciné":    {b:92,c:130,s:85,g:0,sp:10,hue:0,blur:0},
@@ -286,7 +286,7 @@ Object.assign(FILTERS,{
   "Cyberpunk":{b:100,c:145,s:170,g:0,sp:0,hue:35,blur:0},
   "Documentaire":{b:104,c:107,s:90,g:0,sp:0,hue:0,blur:0},
   "Vieux film":{b:98,c:112,s:55,g:0,sp:65,hue:0,blur:.4},
-  "Nuit froide":{b:76,c:123,s:82,g:0,sp:0,hue:185,blur:0},
+  "Nuit froide":{b:76,c:123,s:82,g:0,sp:0,hue:-175,blur:0},
   "Mat cinéma":{b:105,c:87,s:85,g:0,sp:8,hue:0,blur:0},
   "Pop social":{b:110,c:116,s:150,g:0,sp:0,hue:0,blur:0}
 });
@@ -537,7 +537,7 @@ const fxSmallCtx=fxSmall.getContext("2d");
 function drawClip(c,s,d,alpha=1,offX=0,scale=1){
   const active=(c.fx||[]).filter(e=>e.on&&e.amount>0&&Object.hasOwn(FX_MODULES,e.id));
   if(!active.length)return drawClipBase(c,s,d,alpha,offX,scale);
-  if(!els[c.id]||!media[c.media])return;
+  const el=els[c.id], m=media[c.media];if(!el||!m||(!el.img&&(!el.el.videoWidth||el.el.readyState<2)))return;
   const W=cv.width,H=cv.height;
   if(fxCanvas.width!==W||fxCanvas.height!==H){fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;}
   fxCtx.setTransform(1,0,0,1,0,0);fxCtx.clearRect(0,0,W,H);
@@ -564,9 +564,9 @@ function fxChanged(c){renderAll();const start=layout().starts.get(c.id);if(!play
 function fxPresetData(c){return {schema:"clipix.fx/1",filter:c.filter,adjustments:{...c.f},effects:(c.fx||[]).map(e=>({id:e.id,amount:e.amount,on:e.on}))};}
 function validateFxPreset(p){
   if(!p||p.schema!=="clipix.fx/1"||!Array.isArray(p.effects)||p.effects.length>24)throw Error("Format de preset invalide");
-  const f=p.adjustments,limits={b:[0,200],c:[0,200],s:[0,300],g:[0,100],sp:[0,100],hue:[-180,180],blur:[0,10]};
+  const f=p.adjustments,limits={b:[0,200],c:[0,200],s:[0,300],g:[0,100],sp:[0,100],hue:[-360,360],blur:[0,10]};
   if(!f||typeof f!=="object")throw Error("Réglages manquants");
-  const adjustments={};for(const [k,[lo,hi]] of Object.entries(limits)){if(typeof f[k]!=="number"||!Number.isFinite(f[k])||f[k]<lo||f[k]>hi)throw Error("Réglage invalide : "+k);adjustments[k]=f[k];}
+  const adjustments={};for(const [k,[lo,hi]] of Object.entries(limits)){if(typeof f[k]!=="number"||!Number.isFinite(f[k])||f[k]<lo||f[k]>hi)throw Error("Réglage invalide : "+k);adjustments[k]=k==="hue"?((f[k]+180)%360+360)%360-180:f[k];}
   const effects=p.effects.map(e=>{if(!e||!Object.hasOwn(FX_MODULES,e.id)||typeof e.amount!=="number"||!Number.isFinite(e.amount)||e.amount<0||e.amount>100||typeof e.on!=="boolean")throw Error("Module inconnu ou intensité invalide");return {id:e.id,amount:e.amount,on:e.on};});
   return {filter:Object.hasOwn(FILTERS,p.filter)?p.filter:"Perso",adjustments,effects};
 }
