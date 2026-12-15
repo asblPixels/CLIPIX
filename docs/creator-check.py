@@ -99,6 +99,32 @@ with sync_playwright() as p:
     tab("media")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     capture("08-mobile.png")
+    # Check actual element rectangles, not just document scrollWidth (which can hide clipping).
+    for w,h in [(320,480),(360,640),(390,844),(430,932),(844,390),(932,430)]:
+        page.set_viewport_size({"width":w,"height":h})
+        page.evaluate("closeProps(); seek(1.3)")
+        for ratio in ["9:16","16:9","1:1","4:5"]:
+            page.locator("#ratio").select_option(ratio)
+            page.wait_for_timeout(120)
+            bad=page.evaluate("""() => {
+                const a=[];
+                for(const id of ["app","topbar","ratio","projectBtn","exportBtn","mobileMenu","view","stage","cv","ctrl","tl","tabs","lib"]){
+                    const e=document.getElementById(id),r=e.getBoundingClientRect();
+                    if(r.width>0&&r.height>0&&(r.left<-.5||r.top<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5))a.push(id+":"+JSON.stringify(r.toJSON()));
+                }
+                const c=cv.getBoundingClientRect(),s=document.getElementById("stage").getBoundingClientRect();
+                if(c.left<s.left-.5||c.right>s.right+.5||c.top<s.top-.5||c.bottom>s.bottom+.5)a.push("canvas outside stage");
+                return a;
+            }""")
+            assert not bad, (w,h,ratio,bad)
+        page.locator("#mobileMenu").click()
+        assert page.locator("#mobileOptions").is_visible()
+        page.locator("#mobileClose").click()
+        page.locator("#exportBtn").click()
+        box=page.locator("#deliverDialog").bounding_box()
+        assert box["x"]>=0 and box["y"]>=0 and box["x"]+box["width"]<=w+1 and box["y"]+box["height"]<=h+1,(w,h,box)
+        page.locator("#deliverClose").click()
+        capture("mobile-%sx%s.png"%(w,h))
     if errors: raise RuntimeError("JS page errors: "+" | ".join(errors[:10]))
     browser.close()
     print("Creator Studio UI, filter/FX/grade/audio and WAV browser checks passed.")
