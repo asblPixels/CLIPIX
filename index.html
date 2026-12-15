@@ -300,6 +300,7 @@ dialog{max-width:calc(100% - 24px)!important;max-height:calc(var(--app-height,10
 @media(max-width:1100px) and (max-height:500px) and (orientation:landscape){
  #app{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:40px 40px minmax(0,1fr) minmax(0,.82fr);grid-template-areas:"top top" "tools tools" "lib view" "tl tl"}
  #inspector{grid-area:lib}
+ .mobOnly{display:inline-block}
  #topbar .logo span{display:inline}
  #topbar #ratio{flex:0 1 140px;width:auto}
  #view .panelTitle{display:none}
@@ -1636,8 +1637,10 @@ function fitViewport(){
 }
 window.addEventListener("resize",fitViewport);
 if(window.visualViewport)window.visualViewport.addEventListener("resize",fitViewport);
-if(window.ResizeObserver)new ResizeObserver(fitPreview).observe($("#stage"));
-resize(); renderTabs(); renderAll();fitViewport();
+function fitTrackRows(){const el=$("#tlwrap");if(isMobile()){el.style.setProperty("--h",Math.max(14,Math.min(38,Math.floor((el.clientHeight-26)/4)))+"px","important");}else el.style.removeProperty("--h");}
+if(window.ResizeObserver){new ResizeObserver(fitPreview).observe($("#stage"));new ResizeObserver(fitTrackRows).observe($("#tlwrap"));}
+window.addEventListener("resize",fitTrackRows);
+resize(); renderTabs(); renderAll();fitViewport();fitTrackRows();
 </script>
 </body>
 </html>
