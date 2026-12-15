@@ -196,7 +196,7 @@ button.primary:hover:not(:disabled){background:var(--acc);filter:brightness(.93)
 #props{flex:1;min-height:0;overflow:auto;display:block;padding:12px;border:0;scrollbar-width:thin}
 #props .sec{border:1px solid var(--line);padding:10px;border-radius:8px;margin:12px 0}
 #props .sec summary{font-weight:700;cursor:pointer;list-style-position:outside;margin-left:12px}
-#props .sec[open] summary{margin-bottom:10px}
+#props .sec details[open] summary{margin-bottom:10px}
 #props .row label{font-size:12px}
 #quickProps{display:flex;flex-wrap:wrap;gap:5px;padding:8px 10px;border-bottom:1px solid var(--line)}
 #quickProps:empty{display:none}#quickProps button{flex:1 1 70px;font-size:11px;white-space:nowrap}
@@ -235,6 +235,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
 }
 @media(max-width:820px) and (max-height:640px){#app{grid-template-rows:42px minmax(100px,1fr) 155px 43px minmax(100px,26dvh)}#view .panelTitle{display:none}#tlwrap{--h:32px!important}#startOverlay p,.startIcon{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+ .assetCount{font-size:11px;color:var(--mute);font-weight:500;margin-left:4px}.transPreview{background:linear-gradient(135deg,#40516a 0 49%,#26323f 50%);font-size:26px}.assetCard:disabled .assetPreview{opacity:.55}.assetCard strong{min-height:28px}.assetCard:hover:not(:disabled) .assetPreview{filter:brightness(1.12)} #topbar .sp{min-width:0} @media(max-width:380px){#topbar .logo i,#testBtn{display:none}#topbar .logo{font-size:12px}#ratio{max-width:70px!important}}
 </style>
 </head>
 <body>
@@ -463,7 +464,7 @@ function probe(m){
 
 /* ---------- Ajout dans la timeline ---------- */
 function addMedia(id, atIndex){
-  const m = media[id]; if (!m) return;
+  const m = media[id]; if (!m||exporting) return;
   commit();
   if (m.type === "audio"){
     const a = { id:uid(), media:id, at:T, in:0, out:m.duration, volume:1, fadeIn:0, fadeOut:0 };
@@ -474,10 +475,10 @@ function addMedia(id, atIndex){
     if (atIndex == null) S.clips.push(c); else S.clips.splice(atIndex, 0, c);
     sel = { kind:"v", id:c.id };
   }
-  syncEls(); renderAll();
+  syncEls(); renderAll(); if(sel.kind==="v"&&!playing){const c=findSel();seek(layout().starts.get(c.id));}
 }
 function addText(p){
-  commit();
+  if(exporting)return;commit();
   const x = { id:uid(), text:p.text, start:T, dur:3, x:.5, y:p.label === "Sous-titre" ? .82 : .4, size:p.size, color:p.color,
               font:p.font, stroke:p.stroke, sw:p.sw, bg:p.bg, anim:p.anim, glow:!!p.glow, bold:true, align:"center" };
   S.texts.push(x); sel = { kind:"t", id:x.id }; renderAll();
@@ -1089,15 +1090,19 @@ ICONS.fx='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-widt
 ICONS.grade=ICONS.filter; ICONS.mix=ICONS.audio;
 const TABS = [["media","Médias"],["text","Texte"],["audio","Audio"],["filter","Filtres"],["trans","Transitions"],["fx","Effets"],["grade","Couleur"],["mix","Mixage"]];
 let tab = "media";
-function setTab(k){if(!TABS.some(x=>x[0]===k))return;tab=k;closeProps();renderTabs();renderLib();const active=$("#tabs").querySelector(".on");if(active){const n=$("#tabs");if(active.offsetLeft<n.scrollLeft||active.offsetLeft+active.offsetWidth>n.scrollLeft+n.clientWidth)n.scrollLeft=Math.max(0,active.offsetLeft-n.offsetLeft-10);}}
+function setTab(k){if(!TABS.some(x=>x[0]===k)||exporting)return;if(tab!==k)mediaSearch="";tab=k;closeProps();renderTabs();renderLib();const active=$("#tabs").querySelector(".on");if(active){const n=$("#tabs");if(active.offsetLeft<n.scrollLeft||active.offsetLeft+active.offsetWidth>n.scrollLeft+n.clientWidth)n.scrollLeft=Math.max(0,active.offsetLeft-n.offsetLeft-10);}}
 function renderTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l])=>`<button data-t="${k}" aria-pressed="${tab===k}" class="${tab===k?"on":""}">${ICONS[k]}${l}</button>`).join("");
 }
 $("#tabs").onclick=e=>{const b=e.target.closest("button");if(b)setTab(b.dataset.t);};
+let mediaSearch="",mediaType="all";
 function mediaCard(m){
   return `<div class="media" draggable="true" data-m="${m.id}">${m.type === "audio" ? '<div class="ph">♪</div>' : `<img src="${m.thumb}" alt="">`}
     <button class="add" data-add="${m.id}" title="Ajouter à la timeline">+</button><span class="d">${m.type === "image" ? "IMG" : fmt(m.duration).slice(0,5)}</span><div class="n">${esc(m.name)}</div></div>`;
 }
+const transitionIcons={none:"—",fade:"◐",cross:"◒",slide:"➜",zoom:"⊕",wipe:"▐",iris:"◉",white:"○",flash:"ϟ",vertical:"↓",split:"↔"};
+let samplePreview="";
+function filterPreview(c){const m=c&&media[c.media];if(m?.thumb)return m.thumb;if(!samplePreview){const cv=document.createElement("canvas");cv.width=320;cv.height=180;const g=cv.getContext("2d"),grad=g.createLinearGradient(0,0,320,180);grad.addColorStop(0,"#3e6ca0");grad.addColorStop(1,"#eab16e");g.fillStyle=grad;g.fillRect(0,0,320,180);g.fillStyle="#f5d394";g.beginPath();g.arc(240,48,28,0,Math.PI*2);g.fill();g.fillStyle="#30495d";g.beginPath();g.moveTo(0,155);g.lineTo(90,50);g.lineTo(180,155);g.lineTo(245,95);g.lineTo(320,155);g.lineTo(320,180);g.lineTo(0,180);g.fill();samplePreview=cv.toDataURL();}return samplePreview;}
 function renderLib(){
   const B = $("#tabBody"), all = Object.values(media);
   if (tab === "fx"){ renderFxLibrary(B); return; }
@@ -1105,34 +1110,36 @@ function renderLib(){
   if (tab === "mix"){ renderMixer(B); return; }
   if (tab === "media" || tab === "audio"){
     const list = all.filter(m => tab === "audio" ? m.type === "audio" : m.type !== "audio");
-    B.innerHTML = `<h3>${tab === "audio" ? "Audio" : "Médias"}</h3>
+    B.innerHTML = `<h3>${tab === "audio" ? "Audio" : "Médias"} <span class="assetCount">${list.length}</span></h3>
       <div class="drop" id="drop">⬆ Importer ${tab === "audio" ? "une musique / un son" : "vidéos & images"}<br><small>ou glissez vos fichiers ici</small></div>
-      <div class="grid">${list.map(mediaCard).join("")}</div>
+      <div class="mediaSearch"><input id="mediaSearch" placeholder="Rechercher un média…" aria-label="Rechercher un média"><select id="mediaType" aria-label="Type de média" ${tab==="audio"?"hidden":""}><option value="all">Tous</option><option value="video">Vidéos</option><option value="image">Images</option></select></div><div class="grid" id="mediaGrid">${list.map(mediaCard).join("")}</div>
       ${list.length ? '<p class="hint">Cliquez sur + ou glissez un élément dans la timeline.</p>' : '<p class="hint">Rien d\'importé pour l\'instant. Les fichiers restent sur votre ordinateur.</p>'}`;
     const dz = $("#drop");
-    dz.onclick = () => { $("#file").accept = tab === "audio" ? "audio/*" : "video/*,image/*"; $("#file").click(); };
+    dz.onclick = () => { startAutoImport=false;$("#file").accept = tab === "audio" ? "audio/*" : "video/*,image/*"; $("#file").click(); };
     dz.ondragover = e => { e.preventDefault(); dz.classList.add("hover"); };
     dz.ondragleave = () => dz.classList.remove("hover");
     dz.ondrop = e => { e.preventDefault(); dz.classList.remove("hover"); importFiles(e.dataTransfer.files); };
-    B.querySelectorAll(".media").forEach(n => n.ondragstart = e => e.dataTransfer.setData("text/clipix", n.dataset.m));
-    B.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addMedia(b.dataset.add));
+    const q=B.querySelector("#mediaSearch"),type=B.querySelector("#mediaType"),grid=B.querySelector("#mediaGrid");q.value=mediaSearch;type.value=mediaType;
+    function populate(){const found=list.filter(m=>(tab==="audio"||mediaType==="all"||m.type===mediaType)&&m.name.toLocaleLowerCase().includes(mediaSearch.toLocaleLowerCase()));grid.innerHTML=found.map(mediaCard).join("")||(list.length?'<p class="hint">Aucun média trouvé.</p>':'');
+      grid.querySelectorAll(".media").forEach(n=>{n.ondragstart=e=>e.dataTransfer.setData("text/clipix",n.dataset.m);n.ondblclick=e=>{if(!e.target.closest("button")){addMedia(n.dataset.m);}};});
+      grid.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addMedia(b.dataset.add));
+    }
+    q.oninput=()=>{mediaSearch=q.value;populate();};type.onchange=()=>{mediaType=type.value;populate();};populate();
   } else if (tab === "text"){
-    B.innerHTML = `<h3>Ajouter du texte</h3>` + TEXT_PRESETS.map((p, i) =>
-      `<button class="preset" data-p="${i}" style="font-family:'${p.font}';color:${p.color};${p.stroke ? `-webkit-text-stroke:1px ${p.stroke};` : ""}font-size:18px;font-weight:bold">${esc(p.label)}</button>`).join("")
-      + `<p class="hint">Le texte est placé à la tête de lecture. Déplacez-le directement dans l'aperçu.</p>`;
+    B.innerHTML='<h3>Modèles de texte</h3><div class="assetGrid">'+TEXT_PRESETS.map((p,i)=>'<button class="assetCard" data-p="'+i+'"><span class="assetPreview" style="background:linear-gradient(145deg,#2c3442,#111820)"><span class="sampleTitle" style="font-family:'+esc(p.font)+';color:'+esc(p.color)+';'+(p.stroke?'-webkit-text-stroke:.5px '+esc(p.stroke)+';':'')+(p.bg?'background:'+esc(p.bg)+';':'')+'">'+esc(p.text)+'</span></span><strong>'+esc(p.label)+'</strong></button>').join("")+'</div><p class="hint">Cliquez sur un modèle pour l’ajouter à la tête de lecture. Déplacez ensuite le texte dans l’aperçu.</p>';
     B.querySelectorAll("[data-p]").forEach(b => b.onclick = () => addText(TEXT_PRESETS[b.dataset.p]));
   } else if (tab === "filter"){
     const c = sel && sel.kind === "v" ? findSel() : null;
     B.innerHTML = `<h3>Filtres</h3>${c ? "" : '<p class="hint">Sélectionnez d\'abord un clip vidéo dans la timeline.</p>'}
-      <div class="chips">${Object.keys(FILTERS).map(f => `<button class="chip ${c && c.filter === f ? "on" : ""}" data-f="${f}" ${c ? "" : "disabled"}>${f}</button>`).join("")}</div>
+      <div class="assetGrid">${Object.keys(FILTERS).map(f=>`<button class="assetCard ${c&&c.filter===f?"on":""}" data-f="${esc(f)}" ${c?"":"disabled"}><span class="assetPreview"><img alt="" src="${esc(filterPreview(c))}" style="filter:${filterCSS(FILTERS[f])}"></span><strong>${esc(f)}</strong></button>`).join("")}</div>
       ${c ? '<button style="margin-top:12px;width:100%" id="fAll">Appliquer à tous les clips</button>' : ""}`;
-    B.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { commit(); c.filter = b.dataset.f; c.f = { ...FILTERS[c.filter] }; renderAll(); });
+    B.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { if(!c||exporting)return;commit(); c.filter = b.dataset.f; c.f = { ...FILTERS[c.filter] }; fxChanged(c); });
     if (c) $("#fAll").onclick = () => { commit(); S.clips.forEach(x => { x.filter = c.filter; x.f = { ...c.f }; }); renderAll(); toast("Filtre appliqué à tous les clips"); };
   } else if (tab === "trans"){
     const c = sel && sel.kind === "v" ? findSel() : null;
     const first = c && S.clips.indexOf(c) === 0;
     B.innerHTML = `<h3>Transitions</h3><p class="hint">${c ? (first ? "Le premier clip n'a pas de transition d'entrée." : "Transition à l'entrée du clip sélectionné.") : "Sélectionnez un clip (à partir du 2e)."}</p>
-      <div class="chips">${Object.entries(TRANS).map(([k, l]) => `<button class="chip ${c && c.trans === k ? "on" : ""}" data-tr="${k}" ${c && !first ? "" : "disabled"}>${l}</button>`).join("")}</div>
+      <div class="assetGrid">${Object.entries(TRANS).map(([k,l])=>`<button class="assetCard ${c&&c.trans===k?"on":""}" data-tr="${k}" ${c&&!first?"":"disabled"}><span class="assetPreview transPreview"><span>${transitionIcons[k]||"⇄"}</span></span><strong>${esc(l)}</strong></button>`).join("")}</div>
       <button style="margin-top:12px;width:100%" id="trAll">Fondu enchaîné partout</button>`;
     B.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => { commit(); c.trans = b.dataset.tr; renderAll(); seek(Math.max(0, layout().starts.get(c.id) - .3)); });
     $("#trAll").onclick = () => { if (S.clips.length < 2) return; commit(); S.clips.forEach((x, i) => x.trans = i ? "cross" : "none"); renderAll(); toast("Transitions ajoutées"); };
@@ -1340,7 +1347,7 @@ async function saveAndroid(blob, name){
 /* =========================================================
    11. ÉVÉNEMENTS GÉNÉRAUX
    ========================================================= */
-$("#file").onchange = e => { importFiles(e.target.files); e.target.value = ""; };
+$("#file").onchange = async e => { const auto=startAutoImport;startAutoImport=false;const before=new Set(Object.keys(media));const files=[...e.target.files];e.target.value="";await importFiles(files);if(auto&&!exporting){const imported=Object.values(media).filter(m=>!before.has(m.id)&&m.type!=="audio");if(!S.clips.length)for(const m of imported)addMedia(m.id);if(S.clips.length)seek(0);} };
 $("#playBtn").onclick = () => playing ? pause() : play();
 $("#toStart").onclick = () => seek(0);
 $("#toEnd").onclick = () => seek(totalDur());
@@ -1435,7 +1442,9 @@ document.body.dataset.theme=prefGet("clipix.theme","dark")==="light"?"light":"da
 $("#themeBtn").onclick=()=>{document.body.dataset.theme=document.body.dataset.theme==="light"?"dark":"light";prefSet("clipix.theme",document.body.dataset.theme);};
 function renameProject(){const n=prompt("Nom du projet",$("#projectTitle").textContent);if(n&&n.trim()){$("#projectTitle").textContent=n.trim().slice(0,80);$("#deliverName").value=n.trim().slice(0,80);}}
 $("#projectTitle").onclick=renameProject;$("#projectTitle").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();renameProject();}};
-function importFromStart(){if(exporting)return;setTab("media");$("#file").accept="video/*,image/*,audio/*";$("#file").click();}
+let startAutoImport=false;
+function importFromStart(){if(exporting)return;setTab("media");startAutoImport=true;$("#file").accept="video/*,image/*";$("#file").click();}
+$("#file").addEventListener("cancel",()=>{startAutoImport=false;});
 $("#startImport").onclick=importFromStart;$("#startDemo").onclick=()=>{$("#testBtn").click();$("#demoBtn").click();};
 $("#hideInspector").onclick=closeProps;
 $("#advancedBtn").onclick=()=>{advancedView=!advancedView;$("#advancedBtn").setAttribute("aria-pressed",String(advancedView));$("#advancedBtn").textContent=advancedView?"Essentiel":"Avancé";renderProps();updateCreatorUI();};
@@ -1449,7 +1458,7 @@ function updateCreatorUI(){
  const o=findSel(),P=$("#props"),Q=$("#quickProps");
  if(!o){Q.innerHTML="";return;}
  const k=sel.kind;
- Q.innerHTML=k==="v"?'<button data-quick="fit">Remplir</button><button data-quick="rotate">Pivoter 90°</button><button data-quick="color">Couleur</button><button data-quick="fx">Effets</button>':k==="a"?'<button data-quick="mix">Mixage</button><button data-quick="mute">Muet</button>':'<button data-quick="center">Centrer</button>';
+ Q.innerHTML=k==="v"?'<button data-quick="fit">'+(o.fit==="cover"?"Ajuster":"Remplir")+'</button><button data-quick="rotate">Pivoter 90°</button><button data-quick="color">Couleur</button><button data-quick="fx">Effets</button>':k==="a"?'<button data-quick="mix">Mixage</button><button data-quick="mute">Muet</button>':'<button data-quick="center">Centrer</button>';
  Q.querySelectorAll("button").forEach(b=>b.onclick=()=>{if(exporting)return;const x=b.dataset.quick;if(x==="color"||x==="fx"||x==="mix"){setTab(x==="color"?"grade":x);return;}commit();if(x==="fit")o.fit=o.fit==="cover"?"contain":"cover";if(x==="rotate")o.rotation=((o.rotation||0)+90+180)%360-180;if(x==="mute")o.mute=!o.mute;if(x==="center"){o.x=.5;o.y=.5;}renderAll();seek(T);});
  // Convert the existing advanced sections to native collapsible disclosure widgets.
  P.querySelectorAll(".sec").forEach(sec=>{if(sec.querySelector("details"))return;const title=sec.querySelector("h3");if(!title)return;const d=document.createElement("details"),sum=document.createElement("summary");sum.textContent=title.textContent;title.remove();while(sec.firstChild)d.appendChild(sec.firstChild);d.prepend(sum);d.open=advancedView;sec.appendChild(d);});
