@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clipix — FX Studio | Test web</title>
+<title>Clipix — Pro Studio | Test web</title>
 <style>
 /* =========================================================
    Clipix — éditeur vidéo 100 % navigateur (Pixel's ASBL)
@@ -165,7 +165,7 @@ textarea,input[type=text]{-webkit-user-select:text;user-select:text}
 <body>
 <div id="app">
   <header>
-    <div class="logo"><i></i>Clipix FX</div>
+    <div class="logo"><i></i>Clipix PRO</div>
     <span class="proj">Projet sans titre</span>
     <span class="sp"></span>
     <select id="ratio" title="Format">
@@ -499,7 +499,11 @@ function drawClipBase(c, s, d, alpha, offX, scale, target=ctx){
   target.save();
   target.globalAlpha = alpha;
   target.filter = filterCSS(c.f);
-  target.drawImage(src, (W - dw) / 2 + (offX || 0), (H - dh) / 2, dw, dh);
+  if(c.rotation||c.panX||c.panY||c.flipX||c.flipY){
+    target.translate(W/2+(offX||0)+(c.panX||0)*W/100,H/2+(c.panY||0)*H/100);
+    target.rotate((c.rotation||0)*Math.PI/180);target.scale(c.flipX?-1:1,c.flipY?-1:1);
+    target.drawImage(src,-dw/2,-dh/2,dw,dh);
+  }else target.drawImage(src, (W - dw) / 2 + (offX || 0), (H - dh) / 2, dw, dh);
   target.restore();
 }
 /* FX Studio: trusted local modules, shared canvas pipeline for preview and export. */
@@ -530,18 +534,89 @@ const FX_MODULES = Object.freeze({
   vhs:{label:"VHS / scanlines",group:"Digital",icon:"▥",color:"#575c6a",run(g,W,H,t,a){g.fillStyle="rgba(0,0,0,"+a*.35+")";const step=Math.max(3,Math.round(H/240));for(let y=0;y<H;y+=step)g.fillRect(0,y,W,1);g.fillStyle="rgba(60,200,255,"+a*.12+")";g.fillRect(0,((t*H*.3)%H),W,H*.025);}},
   snow:{label:"Neige",group:"Ambiance",icon:"❄",color:"#567c99",run(g,W,H,t,a){g.fillStyle="#fff";for(let i=0;i<Math.round(95*a);i++){const x=((fxRandom(i+7)+.035*t*(.5+fxRandom(i+30)))%1)*W,y=((fxRandom(i+120)+.08*t*(.5+fxRandom(i+15)))%1)*H;g.globalAlpha=(.25+fxRandom(i+6)*.65)*a;g.beginPath();g.arc(x,y,1+fxRandom(i+18)*Math.min(W,H)*.005,0,Math.PI*2);g.fill();}}},
   rain:{label:"Pluie",group:"Ambiance",icon:"╱",color:"#315e81",run(g,W,H,t,a){g.strokeStyle="rgba(185,221,255,"+a*.65+")";g.lineWidth=Math.max(1,W/700);g.beginPath();for(let i=0;i<Math.round(130*a);i++){const x=((fxRandom(i+9)+.13*t)%1)*W,y=((fxRandom(i+94)+.85*t)%1)*H;g.moveTo(x,y);g.lineTo(x-W*.009,y+H*.045);}g.stroke();}},
+  halation:{label:"Halation rouge",group:"Cinéma",icon:"◌",color:"#a84436",run(g,W,H,t,a){fxCopy(W,H);g.globalCompositeOperation="screen";g.globalAlpha=a*.35;g.filter="blur("+Math.max(1,W*.012)+"px) sepia(100%) saturate(300%) hue-rotate(320deg)";g.drawImage(fxScratch,0,0);}},
+  soft:{label:"Focus doux",group:"Cinéma",icon:"◍",color:"#927791",run(g,W,H,t,a){fxCopy(W,H);g.globalAlpha=a*.65;g.filter="blur("+Math.max(1,W*.01*a)+"px)";g.drawImage(fxScratch,0,0);}},
+  dust:{label:"Poussière pellicule",group:"Cinéma",icon:"⋆",color:"#7d705c",run(g,W,H,t,a){g.fillStyle="#fff";const f=Math.floor(t*12);for(let i=0;i<28;i++){g.globalAlpha=fxRandom(f*31+i)*a*.6;g.fillRect(fxRandom(f*9+i)*W,fxRandom(f*13+i+3)*H,1+fxRandom(i)*3,1+fxRandom(i+33)*5);}}},
+  sparks:{label:"Braises",group:"Ambiance",icon:"✶",color:"#b05b28",run(g,W,H,t,a){g.globalCompositeOperation="screen";g.fillStyle="#ffab46";for(let i=0;i<Math.round(70*a);i++){const x=((fxRandom(i)+t*.03)%1)*W,y=(1-((fxRandom(i+90)+t*.16)%1))*H;g.globalAlpha=a*(.2+.8*fxRandom(i+12));g.beginPath();g.arc(x,y,1+fxRandom(i+44)*W*.004,0,Math.PI*2);g.fill();}}},
+  duotone:{label:"Double ton créatif",group:"Digital",icon:"◐",color:"#5362a7",run(g,W,H,t,a){g.globalCompositeOperation="soft-light";g.globalAlpha=a;const grad=g.createLinearGradient(0,0,W,H);grad.addColorStop(0,"#294dcc");grad.addColorStop(1,"#e35e29");g.fillStyle=grad;g.fillRect(0,0,W,H);}},
   bokeh:{label:"Particules lumineuses",group:"Ambiance",icon:"✧",color:"#936339",run(g,W,H,t,a){g.globalCompositeOperation="screen";for(let i=0;i<18;i++){const x=((fxRandom(i+8)+t*.025)%1)*W,y=((fxRandom(i+90)+t*.04)%1)*H,r=(.015+fxRandom(i+1)*.055)*Math.min(W,H);const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,"rgba(255,195,100,"+a*.45+")");grad.addColorStop(1,"rgba(255,120,40,0)");g.fillStyle=grad;g.fillRect(x-r,y-r,2*r,2*r);}}}
 });
 const fxSmall=document.createElement("canvas");
 const fxSmallCtx=fxSmall.getContext("2d");
+/* Pro color pipeline — optional per-clip RGB processing and .cube LUTs. */
+const GRADE_DEFAULT={exposure:0,temperature:0,tint:0,lift:0,gamma:1,gain:1,contrast:1,saturation:1,lutMix:1};
+const GRADE_FIELDS=[["exposure","Exposition (EV)",-3,3,.1],["temperature","Température",-100,100,1],["tint","Teinte vert/magenta",-100,100,1],["lift","Lift / noirs",-.3,.3,.01],["gamma","Gamma / tons moyens",.4,2.5,.01],["gain","Gain / hautes lumières",.4,2,.01],["contrast","Contraste",.4,2,.01],["saturation","Saturation",0,2,.01],["lutMix","Intensité LUT",0,1,.01]];
+const GRADE_LOOKS={
+ "Film print chaud":{exposure:-.15,temperature:18,tint:4,lift:.025,gamma:.94,gain:1.04,contrast:1.2,saturation:.85},
+ "Thriller froid":{exposure:-.25,temperature:-28,tint:-8,lift:-.03,gamma:1.06,gain:.98,contrast:1.25,saturation:.72},
+ "Bleach bypass":{exposure:.1,temperature:-9,lift:-.025,gamma:1.08,gain:1.06,contrast:1.45,saturation:.38},
+ "Portrait doux":{exposure:.12,temperature:9,tint:4,lift:.035,gamma:1.05,gain:.97,contrast:.9,saturation:.92},
+ "Nuit américaine":{exposure:-1.15,temperature:-38,tint:5,lift:-.04,gamma:.95,gain:.82,contrast:1.2,saturation:.7},
+ "Film mat":{exposure:.1,temperature:7,lift:.085,gamma:1.08,gain:.93,contrast:.85,saturation:.79},
+ "Documentaire naturel":{exposure:.06,temperature:2,lift:0,gamma:1.02,gain:1.02,contrast:1.08,saturation:.95},
+ "Désert doré":{exposure:.2,temperature:34,tint:6,lift:.015,gamma:1.03,gain:1.08,contrast:1.12,saturation:1.1},
+ "Néon nocturne":{exposure:-.25,temperature:-20,tint:26,lift:-.025,gamma:1.05,gain:1.12,contrast:1.27,saturation:1.35},
+ "Monochrome argentique":{exposure:.05,lift:-.02,gamma:1.12,gain:1.1,contrast:1.35,saturation:0}
+};
+const lutBank=new Map();
+function parseCube(text){
+ let size=0,min=[0,0,0],max=[1,1,1],title="LUT",rows=[];
+ for(let line of text.split(/\r?\n/)){line=line.trim();if(!line||line.startsWith("#"))continue;
+ const tag=line.match(/^TITLE\s+"?(.*?)"?$/);if(tag){title=tag[1].slice(0,100);continue;}
+ const p=line.split(/\s+/),k=p[0];if(k==="LUT_3D_SIZE"){size=Number(p[1]);if(!Number.isInteger(size)||size<2||size>65)throw Error("Taille LUT 3D : 2 à 65");continue;}
+ if(k==="DOMAIN_MIN"||k==="DOMAIN_MAX"){const v=p.slice(1).map(Number);if(v.length!==3||!v.every(Number.isFinite))throw Error("Domaine invalide");if(k==="DOMAIN_MIN")min=v;else max=v;continue;}
+ const v=p.map(Number);if(v.length!==3||!v.every(Number.isFinite))throw Error("Ligne LUT non reconnue");rows.push(...v);}
+ if(!size||rows.length!==size**3*3||min.some((x,i)=>x>=max[i]))throw Error("LUT 3D incomplète ou domaine invalide");
+ return {size,min,max,title,values:Float32Array.from(rows)};
+}
+function cubeSample(l,r,g,b,out){
+ const n=l.size,v=l.values;let x=clamp((r-l.min[0])/(l.max[0]-l.min[0]),0,1)*(n-1),y=clamp((g-l.min[1])/(l.max[1]-l.min[1]),0,1)*(n-1),z=clamp((b-l.min[2])/(l.max[2]-l.min[2]),0,1)*(n-1);
+ const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),I=Math.min(i+1,n-1),J=Math.min(j+1,n-1),K=Math.min(k+1,n-1);x-=i;y-=j;z-=k;
+ const a=3*(i+n*j+n*n*k),bb=3*(I+n*j+n*n*k),c=3*(i+n*J+n*n*k),d=3*(I+n*J+n*n*k),e=3*(i+n*j+n*n*K),f=3*(I+n*j+n*n*K),gg=3*(i+n*J+n*n*K),hh=3*(I+n*J+n*n*K);
+ for(let q=0;q<3;q++){const lo=(v[a+q]*(1-x)+v[bb+q]*x)*(1-y)+(v[c+q]*(1-x)+v[d+q]*x)*y,hi=(v[e+q]*(1-x)+v[f+q]*x)*(1-y)+(v[gg+q]*(1-x)+v[hh+q]*x)*y;out[q]=lo*(1-z)+hi*z;}
+}
+function gradeActive(c){return !!(c.lut&&lutBank.has(c.lut)&&((c.grade?.lutMix??1)>0)||c.grade&&Object.keys(GRADE_DEFAULT).some(k=>k!=="lutMix"&&c.grade[k]!==undefined&&c.grade[k]!==GRADE_DEFAULT[k]));}
+const gradeCache=new WeakMap();
+function gradeTable(c){
+ const p={...GRADE_DEFAULT,...c.grade},lut=lutBank.get(c.lut),key=JSON.stringify(p)+":"+(c.lut||"");const old=gradeCache.get(c);if(old&&old.key===key)return old;
+ const N=33,table=new Float32Array(N**3*3),tmp=[0,0,0],mult=2**p.exposure;
+ const warm=p.temperature/100, tint=p.tint/100;
+ const gains=[1+warm*.3+tint*.07,1-tint*.22,1-warm*.3+tint*.07];
+ const curve=(x,i)=>{x=clamp(x*mult*gains[i]+p.lift,0,1);x=Math.pow(x,1/p.gamma)*p.gain;return (x-.5)*p.contrast+.5;};
+ for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){
+  let R=curve(r/(N-1),0),G=curve(g/(N-1),1),B=curve(b/(N-1),2),Y=.2126*R+.7152*G+.0722*B;R=clamp(Y+(R-Y)*p.saturation,0,1);G=clamp(Y+(G-Y)*p.saturation,0,1);B=clamp(Y+(B-Y)*p.saturation,0,1);
+  if(lut&&p.lutMix>0){cubeSample(lut,R,G,B,tmp);R+=(tmp[0]-R)*p.lutMix;G+=(tmp[1]-G)*p.lutMix;B+=(tmp[2]-B)*p.lutMix;}
+  const i=3*(r+N*g+N*N*b);table[i]=clamp(R,0,1);table[i+1]=clamp(G,0,1);table[i+2]=clamp(B,0,1);
+ }
+ const entry={key,size:N,min:[0,0,0],max:[1,1,1],values:table};gradeCache.set(c,entry);return entry;
+}
+function applyGrade(c,g,W,H){
+ const lut=gradeTable(c),im=g.getImageData(0,0,W,H),d=im.data,tmp=[0,0,0];
+ for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;cubeSample(lut,d[i]/255,d[i+1]/255,d[i+2]/255,tmp);d[i]=tmp[0]*255;d[i+1]=tmp[1]*255;d[i+2]=tmp[2]*255;}g.putImageData(im,0,0);
+}
+function renderGrade(B){
+ const c=fxSelection(),p={...GRADE_DEFAULT,...c?.grade};
+ B.innerHTML='<h3>Étalonnage PRO</h3><p class="hint">Correction RGB par clip et LUT 3D. '+(c?'':'Sélectionnez un clip.')+'</p><canvas id="scope" width="240" height="100" style="width:100%;background:#090b11;border:1px solid #444"></canvas><p class="hint">Histogramme RGB de l’aperçu</p>'+ (c?'<label>Look cinéma</label><select id="gradeLook"><option value="">Choisir un look…</option>'+Object.keys(GRADE_LOOKS).map(n=>'<option>'+esc(n)+'</option>').join("")+'</select>'+GRADE_FIELDS.map(([k,label,min,max,step])=>'<div class="row"><label>'+label+' <span data-gval="'+k+'">'+p[k]+'</span></label><input type="range" data-grade="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'"></div>').join("")+'<div class="fxActions"><button id="lutImport">Importer .cube</button><button id="lutRemove">Retirer LUT</button><button id="gradeReset">Réinitialiser</button><button id="gradeAll">Copier à tous</button></div><p class="hint">LUT : '+esc(lutBank.get(c.lut)?.title||"aucune")+'</p><input type="file" id="lutFile" accept=".cube" hidden>':'');
+ if(!c)return;
+ B.querySelector("#gradeLook").onchange=e=>{if(!e.target.value||exporting)return;commit();c.grade={...GRADE_DEFAULT,...GRADE_LOOKS[e.target.value],lutMix:p.lutMix};fxChanged(c);};
+ B.querySelectorAll("[data-grade]").forEach(b=>{let snap=null;b.oninput=()=>{if(exporting)return;if(!snap)snap=JSON.stringify(S);c.grade={...GRADE_DEFAULT,...c.grade,[b.dataset.grade]:+b.value};B.querySelector('[data-gval="'+b.dataset.grade+'"]').textContent=b.value;};b.onchange=()=>{if(snap){past.push(snap);if(past.length>100)past.shift();future=[];snap=null;renderTimeline();}};});
+ B.querySelector("#gradeReset").onclick=()=>{if(exporting)return;commit();delete c.grade;delete c.lut;fxChanged(c);};
+ B.querySelector("#gradeAll").onclick=()=>{if(exporting||!confirm("Copier l’étalonnage à tous les clips ?"))return;commit();for(const x of S.clips){x.grade={...GRADE_DEFAULT,...c.grade};x.lut=c.lut;}fxChanged(c);};
+ const file=B.querySelector("#lutFile");B.querySelector("#lutImport").onclick=()=>file.click();
+ B.querySelector("#lutRemove").onclick=()=>{if(exporting)return;commit();delete c.lut;fxChanged(c);};
+ file.onchange=async()=>{try{const f=file.files[0];if(!f)return;if(f.size>20e6)throw Error("LUT supérieure à 20 Mo");const l=parseCube(await f.text());if(fxSelection()!==c||exporting)throw Error("Sélection modifiée");const id=uid();lutBank.set(id,l);commit();c.lut=id;fxChanged(c);}catch(e){toast(e.message);}finally{file.value="";}};
+}
+const scopeSource=document.createElement("canvas");scopeSource.width=96;scopeSource.height=54;const scopeCtx=scopeSource.getContext("2d",{willReadFrequently:true});let lastScope=0;
+function updateScope(now){const target=document.getElementById("scope");if(!target||now-lastScope<300||exporting)return;lastScope=now;scopeCtx.drawImage(cv,0,0,96,54);const d=scopeCtx.getImageData(0,0,96,54).data,bins=[new Uint32Array(64),new Uint32Array(64),new Uint32Array(64)];for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)bins[k][d[i+k]>>2]++;const g=target.getContext("2d"),W=target.width,H=target.height;g.clearRect(0,0,W,H);const max=Math.max(1,...bins.flatMap(x=>Array.from(x)));["#ff6464","#70df91","#76aaff"].forEach((col,k)=>{g.strokeStyle=col;g.beginPath();for(let i=0;i<64;i++){const x=i*W/63,y=H-2-bins[k][i]*(H-5)/max;i?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();});}
 function drawClip(c,s,d,alpha=1,offX=0,scale=1){
   const active=(c.fx||[]).filter(e=>e.on&&e.amount>0&&Object.hasOwn(FX_MODULES,e.id));
-  if(!active.length)return drawClipBase(c,s,d,alpha,offX,scale);
+  if(!active.length&&!gradeActive(c))return drawClipBase(c,s,d,alpha,offX,scale);
   const el=els[c.id], m=media[c.media];if(!el||!m||(!el.img&&(!el.el.videoWidth||el.el.readyState<2)))return;
   const W=cv.width,H=cv.height;
   if(fxCanvas.width!==W||fxCanvas.height!==H){fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;}
   fxCtx.setTransform(1,0,0,1,0,0);fxCtx.clearRect(0,0,W,H);
   drawClipBase(c,s,d,1,offX,scale,fxCtx);
+  if(gradeActive(c))applyGrade(c,fxCtx,W,H);
   for(const e of active){fxCtx.save();try{FX_MODULES[e.id].run(fxCtx,W,H,Math.max(0,T-s),e.amount/100);}finally{fxCtx.restore();}}
   ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(fxCanvas,0,0);ctx.restore();
 }
@@ -555,7 +630,11 @@ const FX_PRESETS=Object.freeze({
   "Nuit pluvieuse":{filter:"Nuit froide",fx:[["rain",60],["bloom",35]]},
   "Noir dramatique":{filter:"Noir intense",fx:[["grain",50],["letterbox",80],["vignette",60]]},
   "Social punch":{filter:"Pop social",fx:[["zoomPulse",28],["chroma",20]]},
-  "Rêve lumineux":{filter:"Pastel",fx:[["bloom",65],["bokeh",45]]}
+  "Rêve lumineux":{filter:"Pastel",fx:[["bloom",65],["bokeh",45]]},
+  "Pellicule 35 mm":{filter:"Mat cinéma",fx:[["grain",45],["halation",45],["dust",20],["letterbox",85]]},
+  "Portrait glamour":{filter:"Pastel",fx:[["soft",35],["bloom",20]]},
+  "Épopée de feu":{filter:"Golden Hour",fx:[["sparks",55],["leak",30],["vignette",35]]},
+  "Clip électro":{filter:"Cyberpunk",fx:[["duotone",55],["zoomPulse",30],["glitch",30]]}
 });
 
 let fxQuery="";
@@ -694,6 +773,7 @@ function tick(now){
     updatePH();
   }
   draw();
+  updateScope(now);
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -886,7 +966,8 @@ const ICONS = {
   trans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="8" height="12" rx="1"/><rect x="14" y="6" width="8" height="12" rx="1"/><path d="M10 12h4"/></svg>',
 };
 ICONS.fx='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></svg>';
-const TABS = [["media","Médias"],["text","Texte"],["audio","Audio"],["filter","Filtres"],["trans","Transitions"],["fx","Effets"]];
+ICONS.grade=ICONS.filter; ICONS.mix=ICONS.audio;
+const TABS = [["media","Médias"],["text","Texte"],["audio","Audio"],["filter","Filtres"],["trans","Transitions"],["fx","Effets"],["grade","Couleur"],["mix","Mixage"]];
 let tab = "media";
 function renderTabs(){
   $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ICONS[k]}${l}</button>`).join("");
@@ -899,6 +980,8 @@ function mediaCard(m){
 function renderLib(){
   const B = $("#tabBody"), all = Object.values(media);
   if (tab === "fx"){ renderFxLibrary(B); return; }
+  if (tab === "grade"){ renderGrade(B); return; }
+  if (tab === "mix"){ renderMixer(B); return; }
   if (tab === "media" || tab === "audio"){
     const list = all.filter(m => tab === "audio" ? m.type === "audio" : m.type !== "audio");
     B.innerHTML = `<h3>${tab === "audio" ? "Audio" : "Médias"}</h3>
@@ -958,7 +1041,7 @@ function renderProps(){
       ${m.type === "video" ? slider("speed", "Vitesse", .25, 4, .25, o.speed, "×") + slider("volume", "Volume", 0, 2, .05, o.volume) +
         `<div class="row"><label><span><input type="checkbox" data-c="mute" ${o.mute ? "checked" : ""}> Couper le son</span></label></div>` : slider("imgdur", "Durée (s)", .5, 20, .5, +(o.out - o.in).toFixed(1), " s")}
       <div class="row"><label>Cadrage</label><select data-s="fit"><option value="contain">Ajuster (bandes)</option><option value="cover">Remplir (recadrer)</option></select></div>
-      ${slider("zoom", "Zoom", .5, 3, .05, o.zoom, "×")}
+      ${slider("zoom", "Zoom", .5, 3, .05, o.zoom, "×")}${slider("rotation","Rotation",-180,180,1,o.rotation||0,"°")}${slider("panX","Position X",-100,100,1,o.panX||0,"%")}${slider("panY","Position Y",-100,100,1,o.panY||0,"%")}<div class="row"><label><input type="checkbox" data-c="flipX" ${o.flipX?"checked":""}> Miroir X</label><label><input type="checkbox" data-c="flipY" ${o.flipY?"checked":""}> Miroir Y</label></div>
       <div class="row"><label><span><input type="checkbox" data-c="kb" ${o.kb ? "checked" : ""}> Zoom progressif (Ken Burns)</span></label></div>
       <div class="sec"><h3>Réglages image</h3>
       ${slider("f.b", "Luminosité", 0, 200, 1, o.f.b, "%")}${slider("f.c", "Contraste", 0, 200, 1, o.f.c, "%")}
