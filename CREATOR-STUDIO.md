@@ -31,3 +31,13 @@ Syntaxe JavaScript vérifiée ; suite Chromium et captures réelles via GitHub A
 - Projet → Enregistrer : archive locale .clipix avec médias d'origine, montage, paramètres, LUT 3D utilisées et position de lecture. Projet → Ouvrir restaure le montage. Limites : 250 Mio de médias, en-tête 32 Mio, 500 médias maximum à la réouverture, 1 000 objets maximum par piste, durée principale limitée à 10 h. Aucun compte ni serveur.
 - Sur Android, la sauvegarde du fichier de projet dépend de la prise en charge du type de fichier par le pont natif ; non testée sur appareil. Utilisez la version web pour les projets portables en attendant la validation Android.
 - La première suite Chromium Creator Studio est réussie (run 49645422186). Les nouvelles fonctions déclenchent une suite enrichie : vérification des pixels du chroma key, sauvegarde et restauration après suppression d'une incrustation, en plus de l'export WAV et des contrôles précédents. Résultat à consulter dans Actions.
+
+## Correctif d'affichage mobile
+
+- Conteneur limité à la hauteur de la fenêtre visible, zones de sécurité Android/iOS incluses.
+- Panneaux redimensionnables sans hauteur minimale cumulée qui dépasse l'écran ; disposition spécifique en paysage.
+- Aperçu ajusté au panneau disponible, sans changer les dimensions de rendu ou d'export.
+- Barre supérieure compacte : options secondaires accessibles par « ⋯ », onglets et commandes de timeline défilables localement.
+- Boîtes de dialogue limitées à la hauteur et largeur disponibles.
+- Suite de régression : 320×480, 360×640, 390×844, 430×932, 844×390 et 932×430 ; quatre rapports de projet par taille. Vérifie les rectangles des éléments et la fenêtre d'export, pas seulement la largeur du document.
+- Validation précédente des incrustations, du chroma key et de la restauration de projet réussie dans Chromium (run 49646693130). Correctif d'affichage : [nouvelle suite de tests](https://github.com/asblPixels/CLIPIX/actions/runs/49647608627).
