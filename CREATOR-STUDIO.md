@@ -22,3 +22,12 @@ Refonte UX originale, inspirée des principes d'organisation de Filmora et CapCu
 ## Validation
 
 Syntaxe JavaScript vérifiée ; suite Chromium et captures réelles via GitHub Actions. Ne pas considérer les tests en attente comme réussis. APK précédent inchangé ; cette branche est un test web.
+
+## Montage enrichi : incrustation et projet portable
+
+- Piste Incrustation : ajoutez une image/vidéo avec le bouton ▧ d'un média ou par glisser-déposer sur cette piste. Par défaut, l'incrustation apparaît en petit dans l'angle inférieur droit, son coupé.
+- Sélectionnez l'incrustation puis ouvrez Avancé : position X/Y, zoom, rotation, opacité, découpe, animation, étalonnage et FX. La piste permet également déplacement, découpe et duplication. Les superpositions peuvent se chevaucher ; les plus récemment ajoutées passent au-dessus.
+- Fond vert : activez Supprimer une couleur dans Incrustation / fond vert, choisissez la couleur puis ajustez tolérance et douceur. Le traitement par distance de chrominance réduit le vert résiduel ; pas de segmentation IA.
+- Projet → Enregistrer : archive locale .clipix avec médias d'origine, montage, paramètres, LUT 3D utilisées et position de lecture. Projet → Ouvrir restaure le montage. Limites : 250 Mio de médias, en-tête 32 Mio, 500 médias maximum à la réouverture, 1 000 objets maximum par piste, durée principale limitée à 10 h. Aucun compte ni serveur.
+- Sur Android, la sauvegarde du fichier de projet dépend de la prise en charge du type de fichier par le pont natif ; non testée sur appareil. Utilisez la version web pour les projets portables en attendant la validation Android.
+- La première suite Chromium Creator Studio est réussie (run 49645422186). Les nouvelles fonctions déclenchent une suite enrichie : vérification des pixels du chroma key, sauvegarde et restauration après suppression d'une incrustation, en plus de l'export WAV et des contrôles précédents. Résultat à consulter dans Actions.
