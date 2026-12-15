@@ -7,11 +7,13 @@ Un éditeur gratuit développé par **Pixel's ASBL**, conçu pour travailler dir
 [![Web](https://img.shields.io/badge/Web-HTML%20autonome-2266CC)](https://raw.githubusercontent.com/asblPixels/CLIPIX/release/android-pro-studio/index.html)
 [![Release](https://img.shields.io/badge/Release-Test%20Android-orange)](https://github.com/asblPixels/CLIPIX/releases/tag/android-studio-test-2-51750e6)
 
+<p align="center"><img src="https://raw.githubusercontent.com/asblPixels/CLIPIX/feature/clipix-creator-ui/docs/clipix-logo.svg" width="100" alt="Logo CLIPIX Creator Studio"></p>
+
 ## Creator Studio — version de développement
 
 [Tester le nouveau HTML](https://raw.githubusercontent.com/asblPixels/CLIPIX/feature/clipix-creator-ui/index.html) (enregistrer sous, puis ouvrir dans Chrome/Edge) · [Guide Creator Studio](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/CREATOR-STUDIO.md) · [Pull Request nº 9](https://github.com/asblPixels/CLIPIX/pull/9)
 
-Interface inspirée des workflows Filmora/CapCut, avec mode essentiel/avancé, modèles visuels, import automatique, aperçu avant/après, aimant et presets d'export. Le premier test Chromium de cette interface a réussi. Les nouveaux outils d'incrustation, fond vert et sauvegarde de projet portable sont en validation. Cette branche web ne correspond pas encore à l'APK Android Build 2 présenté ci-dessous.
+Interface inspirée des workflows Filmora/CapCut, avec mode essentiel/avancé, modèles visuels, import automatique, aperçu avant/après, aimant et presets d'export. Le premier test Chromium de cette interface a réussi. Les incrustations, le fond vert, la restauration de projet et le correctif mobile ont passé les tests Chromium précédents. La dernière version ajoute 26 effets, 26 transitions, 18 presets FX, stickers, sous-titres SRT, modèles sociaux, masques, formes d'onde et partage après export (selon navigateur). La validation de ces derniers ajouts est en cours. Cette branche web ne correspond pas encore à l'APK Android Build 2 présenté ci-dessous.
 
 ## 1. Démarrer
 
