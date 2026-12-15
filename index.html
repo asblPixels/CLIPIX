@@ -313,6 +313,7 @@ dialog{max-width:calc(100% - 24px)!important;max-height:calc(var(--app-height,10
  .captionList{display:grid;gap:6px;margin-top:8px}.captionList button{display:grid;text-align:left;gap:3px;white-space:normal;overflow-wrap:anywhere}.captionList small{color:var(--mute)}.captionList span{font-size:12px}
 #shareDialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:18px;width:420px}#shareDialog h2{margin-top:0;font-size:20px}#shareDialog>button{width:100%;margin:5px 0}#shareDialog textarea{margin:8px 0}.socialLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
  .item.a{background-image:none}.waveform{position:absolute;inset:30% 2px 2px;width:calc(100% - 4px);height:65%;color:#b4f7df;opacity:.65;pointer-events:none}
+ .joinTransition{position:absolute;bottom:1px;z-index:4;transform:translateX(-50%);border-radius:4px;padding:0 3px;min-height:16px;height:17px;font-size:12px;line-height:14px;color:#e8f3ff;background:#263a4d;border:1px solid #6f859b}.joinTransition:hover,.joinTransition:focus-visible{color:var(--acc);border-color:var(--acc)}.transPreview{position:relative;isolation:isolate}.transPreview:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#69b6b0,#2b588d);width:45%;opacity:.7;z-index:-1;transition:width .25s,transform .25s}.assetCard:hover .transPreview:before,.assetCard:focus-visible .transPreview:before{width:100%}
 </style>
 </head>
 <body>
@@ -640,6 +641,8 @@ function driveMedia(force){
     const s = L.starts.get(c.id), d = clipDur(c);
     // actif : clip courant, ou clip suivant/précédent pendant un fondu enchaîné
     const active = (cur && cur.c.id === c.id) || inCross(c, s, d);
+    const previousVisual=cur&&cur.i>0&&S.clips[cur.i-1]===c&&cur.c.trans!=="none"&&cur.c.trans!=="cross"&&T-cur.s<transitionDuration(cur.c);
+    if(previousVisual){const t=Math.max(c.in,c.out-.045);if(!e.el.paused)e.el.pause();if(force||Math.abs(e.el.currentTime-t)>.06)e.el.currentTime=t;continue;}
     if (!active){ if (!e.el.paused) e.el.pause(); continue; }
     const local = c.in + clamp(T - s, 0, d) * c.speed;
     e.el.playbackRate = c.speed;
@@ -895,7 +898,7 @@ function drawCreativeTransition(c,prev,s,d,q){
   ctx.beginPath();if(k==="diagonal"){ctx.moveTo(0,0);ctx.lineTo(W*2*z,0);ctx.lineTo(0,H*2*z);ctx.closePath();}
   else if(k==="diamond"){ctx.moveTo(W/2,H/2-H*z);ctx.lineTo(W/2+W*z,H/2);ctx.lineTo(W/2,H/2+H*z);ctx.lineTo(W/2-W*z,H/2);ctx.closePath();}
   else if(k==="blinds"){for(let j=0;j<8;j++)ctx.rect(0,j*H/8,W,H/8*z);}
-  else{ctx.rect(0,0,W,H);ctx.arc(W/2,H/2,Math.hypot(W,H)*.5*(1-z),0,Math.PI*2);}
+  else{const r=Math.hypot(W,H)*.5*(1-z);ctx.rect(0,0,W,H);ctx.moveTo(W/2+r,H/2);ctx.arc(W/2,H/2,r,0,Math.PI*2);}
   ctx.clip(k==="circleOut"?"evenodd":"nonzero");drawClip(c,s,d);
  }else if(k==="spin"||k==="flip"){ctx.translate(W/2,H/2);if(k==="spin")ctx.rotate((1-z)*Math.PI*.35);else ctx.scale(Math.max(.02,z),1);ctx.translate(-W/2,-H/2);drawClip(c,s,d,z,0,k==="spin"?1+(1-z)*.6:1);}
  else if(k==="pushZoom"||k==="pullZoom")drawClip(c,s,d,z,0,k==="pushZoom"?1.5-.5*z:.5+.5*z);
@@ -997,7 +1000,7 @@ function play(){
   if (T >= totalDur() - 0.05) T = 0;
   playing = true; lastTs = performance.now(); driveMedia(true); $("#playBtn").textContent = "❚❚";
 }
-function pause(){ playing = false; driveMedia(); $("#playBtn").textContent = "▶"; draw(); }
+function pause(){ transitionPreviewEnd=null;playing = false; driveMedia(); $("#playBtn").textContent = "▶"; draw(); }
 function seek(t){ T = clamp(t, 0, totalDur()); driveMedia(true); updatePH(); }
 function tick(now){
   if (playing){
@@ -1008,6 +1011,7 @@ function tick(now){
       if (e.el.currentTime >= cur.c.out - 0.03) T = cur.s + cur.d;   // fin du clip → suivant
     } else T += (now - lastTs) / 1000;
     lastTs = now;
+    if(transitionPreviewEnd!==null&&T>=transitionPreviewEnd){T=transitionPreviewEnd;pause();seek(T);}
     const end = totalDur();
     if (T >= end){ T = end; pause(); if (exporting) exporting.finish(); }
     driveMedia();
@@ -1024,6 +1028,7 @@ requestAnimationFrame(tick);
    7. TIMELINE
    ========================================================= */
 const trV = $("#trV"), trT = $("#trT"), trA = $("#trA");
+trV.addEventListener("click",e=>{const b=e.target.closest("[data-join]");if(!b||exporting||projectBusy)return;sel={kind:"v",id:b.dataset.join};pause();seek(layout().starts.get(sel.id));setTab("trans");renderAll();});
 function audioWave(a){const m=media[a.media];if(!m?.peaks?.length||!m.duration)return "";const n=m.peaks.length,start=Math.max(0,Math.floor(a.in/m.duration*n)),end=Math.min(n,Math.max(start+1,Math.ceil(a.out/m.duration*n))),p=m.peaks.slice(start,end);return `<svg class="waveform" viewBox="0 0 ${Math.max(1,p.length)} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${p.map((v,i)=>`M${i+.5} ${50-45*v}V${50+45*v}`).join(" ")}" fill="none" stroke="currentColor" stroke-width=".75"/></svg>`;}
 let wavePending=new Set();async function computeWave(m){if(!m||m.type!=="audio"||m.peaks||wavePending.has(m.id))return;wavePending.add(m.id);try{const blob=await fetch(m.url).then(r=>r.blob());if(blob.size>80*1024*1024)return;const ac=new OfflineAudioContext(1,1,16000),buf=await ac.decodeAudioData(await blob.arrayBuffer());const n=256,arr=new Float32Array(n);for(let ch=0;ch<Math.min(buf.numberOfChannels,2);ch++){const d=buf.getChannelData(ch);for(let i=0;i<d.length;i+=Math.max(1,Math.floor(d.length/200000))){const k=Math.min(n-1,Math.floor(i/d.length*n));arr[k]=Math.max(arr[k],Math.abs(d[i]));}}if(media[m.id]===m){m.peaks=Array.from(arr);renderTimeline();}}catch(_){}finally{wavePending.delete(m.id);}}
 function renderTimeline(){
@@ -1042,6 +1047,7 @@ function renderTimeline(){
     return `<div class="item v ${isSel("v", c.id) ? "sel" : ""}" data-k="v" data-id="${c.id}" style="left:${x}px;width:${wd}px;background-image:url('${m.thumb || ""}')">
       <div class="h l"></div><span class="lab">${esc(m.name || "?")}</span>${badges ? `<span class="fx">${esc(badges)}</span>` : ""}<div class="h r"></div></div>`;
   }).join("") || `<div class="hint" style="padding:18px 10px">Glissez une vidéo ou une image ici</div>`;
+  if(S.clips.length>1)trV.insertAdjacentHTML("beforeend",S.clips.slice(1).map(c=>`<button class="joinTransition" style="left:${L.starts.get(c.id)*pps}px" data-join="${c.id}" title="Choisir la transition" aria-label="Transition : ${esc(TRANS[c.trans]||"Aucune")}">⇄</button>`).join(""));
   $("#trO").innerHTML=S.overlays.map(c=>`<div class="item o ${isSel("o",c.id)?"sel":""}" data-k="o" data-id="${c.id}" style="left:${c.at*pps}px;width:${clipDur(c)*pps}px"><div class="h l"></div><span class="lab">▧ ${esc(media[c.media]?.name||"Incrustation")}</span><div class="h r"></div></div>`).join("")||`<div class="hint" style="padding:8px">Glissez un média ici pour le superposer</div>`;
   trT.innerHTML = S.texts.map(x => `<div class="item t ${isSel("t", x.id) ? "sel" : ""}" data-k="t" data-id="${x.id}" style="left:${x.start * pps}px;width:${x.dur * pps}px">
       <div class="h l"></div><span class="lab">T  ${esc(x.text.split("\n")[0])}</span><div class="h r"></div></div>`).join("");
@@ -1059,7 +1065,7 @@ function updatePH(){
 /* ---------- Interactions souris sur la timeline ---------- */
 let drag = null;
 $("#tracks").addEventListener("pointerdown", ev => {
-  if(projectBusy||exporting)return;
+  if(projectBusy||exporting||ev.target.closest("[data-join]"))return;
   const rect = $("#tracks").getBoundingClientRect();
   const xAt = e => e.clientX - rect.left;
   if (ev.target.closest("#ruler") || ev.target.classList.contains("track")){
@@ -1233,6 +1239,8 @@ function mediaCard(m){
   return `<div class="media" draggable="true" data-m="${m.id}">${m.type === "audio" ? '<div class="ph">♪</div>' : `<img src="${m.thumb}" alt="">`}
     <button class="add" data-add="${m.id}" title="Ajouter à la timeline">+</button>${m.type!=="audio"?`<button class="overlayAdd" data-overlay="${m.id}" title="Ajouter en incrustation" aria-label="Incruster ${esc(m.name)}">▧</button>`:""}<span class="d">${m.type === "image" ? "IMG" : fmt(m.duration).slice(0,5)}</span><div class="n">${esc(m.name)}</div></div>`;
 }
+const transitionCategories={none:"Essentiels",fade:"Essentiels",cross:"Essentiels",slide:"Mouvement",zoom:"Caméra",wipe:"Masques",iris:"Masques",white:"Lumière",flash:"Lumière",vertical:"Mouvement",split:"Masques",slideLeft:"Mouvement",slideUp:"Mouvement",slideDown:"Mouvement",pushZoom:"Caméra",pullZoom:"Caméra",spin:"Caméra",diagonal:"Masques",diamond:"Masques",blinds:"Masques",blur:"Caméra",glitchCut:"Numérique",lightSweep:"Lumière",circleOut:"Masques",pixelCut:"Numérique",flip:"Mouvement",filmBurn:"Lumière"};
+let transitionGroup="Tous",transitionQuery="",transitionPreviewEnd=null;
 const transitionIcons={slideLeft:"←",slideUp:"↑",slideDown:"↓",pushZoom:"⊕",pullZoom:"⊖",spin:"⟳",diagonal:"◢",diamond:"◇",blinds:"▤",blur:"◌",glitchCut:"≋",lightSweep:"✧",circleOut:"◉",pixelCut:"▦",flip:"↔",filmBurn:"☀",none:"—",fade:"◐",cross:"◒",slide:"➜",zoom:"⊕",wipe:"▐",iris:"◉",white:"○",flash:"ϟ",vertical:"↓",split:"↔"};
 let samplePreview="";
 function filterPreview(c){const m=c&&media[c.media];if(m?.thumb)return m.thumb;if(!samplePreview){const cv=document.createElement("canvas");cv.width=320;cv.height=180;const g=cv.getContext("2d"),grad=g.createLinearGradient(0,0,320,180);grad.addColorStop(0,"#3e6ca0");grad.addColorStop(1,"#eab16e");g.fillStyle=grad;g.fillRect(0,0,320,180);g.fillStyle="#f5d394";g.beginPath();g.arc(240,48,28,0,Math.PI*2);g.fill();g.fillStyle="#30495d";g.beginPath();g.moveTo(0,155);g.lineTo(90,50);g.lineTo(180,155);g.lineTo(245,95);g.lineTo(320,155);g.lineTo(320,180);g.lineTo(0,180);g.fill();samplePreview=cv.toDataURL();}return samplePreview;}
@@ -1292,11 +1300,12 @@ function renderLib(){
   } else if (tab === "trans"){
     const c = sel && sel.kind === "v" ? findSel() : null;
     const first = c && S.clips.indexOf(c) === 0;
-    B.innerHTML = `<h3>Transitions</h3><p class="hint">${c ? (first ? "Le premier clip n'a pas de transition d'entrée." : "Transition à l'entrée du clip sélectionné.") : "Sélectionnez un clip (à partir du 2e)."}</p>
+    B.innerHTML = `<h3>Transitions</h3><div class="mediaSearch"><input id="transitionSearch" aria-label="Rechercher une transition" placeholder="Rechercher…"><select id="transitionGroup" aria-label="Catégorie de transition">${["Tous","Essentiels","Mouvement","Caméra","Masques","Lumière","Numérique"].map(n=>`<option ${n===transitionGroup?"selected":""}>${n}</option>`).join("")}</select></div><p class="hint">${c ? (first ? "Le premier clip n'a pas de transition d'entrée." : "Transition à l'entrée du clip sélectionné.") : "Sélectionnez un clip (à partir du 2e)."}</p>
       ${c&&!first?`<div class="row"><label>Durée de transition <span id="trDurValue">${c.transDur??XD} s</span></label><input id="trDur" type="range" min=".1" max="3" step=".1" value="${c.transDur??XD}"></div><button id="trPreview">Aperçu de la transition</button>`:""}<div class="assetGrid">${Object.entries(TRANS).map(([k,l])=>`<button class="assetCard ${c&&c.trans===k?"on":""}" data-tr="${k}" ${c&&!first?"":"disabled"}><span class="assetPreview transPreview"><span>${transitionIcons[k]||"⇄"}</span></span><strong>${esc(l)}</strong></button>`).join("")}</div>
       <button style="margin-top:12px;width:100%" id="trAll">Fondu enchaîné partout</button>`;
+    const search=B.querySelector("#transitionSearch"),group=B.querySelector("#transitionGroup");search.value=transitionQuery;function filterTransitions(){B.querySelectorAll("[data-tr]").forEach(b=>{b.hidden=(transitionGroup!=="Tous"&&transitionCategories[b.dataset.tr]!==transitionGroup)||!TRANS[b.dataset.tr].toLocaleLowerCase().includes(transitionQuery.toLocaleLowerCase());});}search.oninput=()=>{transitionQuery=search.value;filterTransitions();};group.onchange=()=>{transitionGroup=group.value;filterTransitions();};filterTransitions();
     B.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => { commit(); c.trans = b.dataset.tr; renderAll(); seek(layout().starts.get(c.id)+Math.min(.2,transitionDuration(c)/2)); });
-    if($("#trDur")){let initial=null;$("#trDur").oninput=e=>{if(!initial)initial=JSON.stringify(S);c.transDur=+e.target.value;$("#trDurValue").textContent=e.target.value+" s";};$("#trDur").onchange=()=>{if(initial){past.push(initial);future=[];initial=null;}};$("#trPreview").onclick=()=>{seek(Math.max(0,layout().starts.get(c.id)-.25));play();};}
+    if($("#trDur")){let initial=null;$("#trDur").oninput=e=>{if(!initial)initial=JSON.stringify(S);c.transDur=+e.target.value;$("#trDurValue").textContent=e.target.value+" s";};$("#trDur").onchange=()=>{if(initial){past.push(initial);future=[];initial=null;}};$("#trPreview").onclick=()=>{if(exporting||projectBusy)return;const start=layout().starts.get(c.id);seek(Math.max(0,start-.25));play();transitionPreviewEnd=Math.min(totalDur(),start+transitionDuration(c)+.3);};}
     $("#trAll").onclick = () => { if (S.clips.length < 2) return; commit(); S.clips.forEach((x, i) => x.trans = i ? "cross" : "none"); renderAll(); toast("Transitions ajoutées"); };
   }
 }
