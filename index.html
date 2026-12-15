@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CLIPIX — Creator Studio</title>
 <style>
 /* =========================================================
@@ -239,6 +239,75 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
  .item.o{background:#a66b35}.overlayAdd{position:absolute;left:35px;top:4px;padding:0;width:26px;height:26px;min-height:26px;background:var(--panel2);color:var(--txt);border-radius:50%;font-size:15px}.overlayAdd:hover{border-color:var(--acc)}
 #tlwrap{--h:41px!important}#heads div{height:var(--h)}@media(max-width:820px){#tlwrap{--h:30px!important}}@media(max-width:820px) and (max-height:640px){#tlwrap{--h:25px!important}}
 #projectDialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;max-width:min(420px,90vw);padding:20px}#projectDialog h2{margin-top:0}#projectDialog .row button{width:100%} @media(max-width:820px){#projectBtn{font-size:10px;padding:3px 4px}#topbar .logo small{display:none}} @media(max-width:380px){#topbar .logo span{display:none}}
+
+/* Final viewport overrides: no minimum row sizes that exceed the available height. */
+html,body{width:100%;max-width:100%;overflow:hidden;overscroll-behavior:none}
+#app{width:100%;max-width:100%;height:var(--app-height,100dvh);max-height:var(--app-height,100dvh);min-height:0;overflow:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#app>*{min-width:0;min-height:0}
+#stage{min-width:0;min-height:0;overflow:hidden}
+#cv{flex:0 0 auto;max-width:100%;max-height:100%;display:block}
+#topbar{min-width:0;max-width:100%}
+#mobileMenu{display:none}
+#tabBody,#props,#scroll{min-width:0;min-height:0;overscroll-behavior:contain}
+#tabBody,#props{overflow-x:hidden;overflow-wrap:anywhere}
+#tlwrap{min-height:0;overflow:hidden}
+#scroll{overflow:auto}
+#heads{overflow:hidden}
+#tabs,#tlbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-shrink:0}
+#tabs::-webkit-scrollbar,#tlbar::-webkit-scrollbar{display:none}
+#tabs button,#tlbar button{flex-shrink:0}
+dialog{max-width:calc(100% - 24px)!important;max-height:calc(var(--app-height,100dvh) - 24px)!important;overflow:auto;overscroll-behavior:contain;box-sizing:border-box}
+#modal{padding:12px;max-width:100%;max-height:var(--app-height,100dvh)}
+#modal .box{max-width:100%;max-height:100%;overflow:auto}
+#mobileOptions{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;width:300px;padding:14px}
+#mobileOptions h2{margin:0 0 10px;font-size:17px}
+#mobileOptions button{display:block;width:100%;margin:7px 0}
+#mobileOptions input{display:block;width:100%;height:30px}
+@media(max-width:820px),(max-width:1100px) and (max-height:500px){
+ #app{grid-template-columns:minmax(0,1fr);grid-template-rows:44px minmax(0,1.3fr) minmax(0,0.95fr) 44px minmax(0,1fr);grid-template-areas:"top" "view" "tl" "tools" "lib"}
+ #topbar{display:flex;gap:4px;padding:0 5px;overflow:hidden}
+ #topbar .logo{flex:0 0 auto;min-width:0;font-size:12px;gap:4px}
+ #topbar .logo i{display:block;width:17px;height:17px;flex-shrink:0}
+ #topbar .logo span{display:none}
+ #topbar .proj,#topbar .sp,#testBtn,#themeBtn,#bgcol{display:none}
+ #topbar #ratio{flex:1 1 60px;min-width:0;max-width:none!important;width:0;font-size:11px;padding:4px}
+ #topbar button{flex:0 0 auto;min-width:26px;min-height:32px;padding:3px 5px;font-size:11px}
+ #topbar #exportBtn{padding:4px 8px;white-space:nowrap}
+ #mobileMenu{display:inline-block;font-size:16px!important}
+ #lib{display:flex;min-height:0}
+ #inspector{grid-area:lib;display:none}
+ body.propsOpen #inspector{display:flex}body.propsOpen #lib{display:none}
+ #view .panelTitle{height:27px;padding:3px 6px}
+ #ctrl{flex-shrink:0;gap:4px;padding:2px;min-width:0}
+ #ctrl button{min-width:26px;padding:2px 5px;min-height:26px}
+ #ctrl .tc{min-width:0;flex:0 1 auto;white-space:nowrap;font-size:11px}
+ #stage{padding:4px}
+ #startOverlay{overflow:auto;padding:5px;gap:5px;justify-content:center}
+ #startOverlay h2{font-size:15px}
+ #startOverlay .startIcon,#startOverlay p{display:none}
+ #startOverlay button{min-height:26px;font-size:11px}
+ #tlbar{min-height:32px;padding:2px 5px;gap:4px}
+ #tlbar .sp{flex:1 0 0}
+ #tlbar .txt{display:none}
+ #tlwrap{--h:clamp(22px,4.2dvh,38px)!important}
+ #heads{padding-top:26px}
+ #tabs{padding:1px 5px}
+ #tabs button{min-height:39px}
+ #tabBody,#props{padding:7px}
+ #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+ #split,#fsBtn{display:none}
+}
+@media(max-width:1100px) and (max-height:500px) and (orientation:landscape){
+ #app{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:40px 40px minmax(0,1fr) minmax(0,.82fr);grid-template-areas:"top top" "tools tools" "lib view" "tl tl"}
+ #inspector{grid-area:lib}
+ #topbar .logo span{display:inline}
+ #topbar #ratio{flex:0 1 140px;width:auto}
+ #view .panelTitle{display:none}
+ #tlwrap{--h:25px!important}
+ #tabs button{min-height:35px}
+ #tabs button svg{width:16px;height:16px}
+}
+@media(max-width:360px){#topbar{gap:3px;padding:0 4px}#topbar button{padding:3px 4px;min-width:23px;font-size:10px}#topbar #exportBtn{padding:4px 6px}#topbar #ratio{font-size:10px}#topbar .logo i{width:14px;height:14px}}
 </style>
 </head>
 <body>
@@ -257,7 +326,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
     <button id="undo" title="Annuler (Ctrl+Z)">↶</button>
     <button id="redo" title="Rétablir (Ctrl+Y)">↷</button>
     <button id="testBtn" title="Diagnostic et projet de démonstration" aria-label="Aide et démo">?</button><button id="themeBtn" title="Changer le thème" aria-label="Changer le thème">◐</button><button id="projectBtn" title="Ouvrir ou enregistrer un projet">Projet</button><input id="projectFile" type="file" accept=".clipix,application/octet-stream" hidden>
-    <button class="primary" id="exportBtn">⬇ Exporter</button>
+    <button class="primary" id="exportBtn">Exporter</button><button id="mobileMenu" title="Autres options" aria-label="Autres options">⋯</button>
   </header>
 
   <nav id="tabs" aria-label="Bibliothèque"></nav>
@@ -304,7 +373,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
   </section>
 </div>
 
-<dialog id="projectDialog"><h2>Mon projet</h2><p class="hint">Enregistrez le montage et ses médias dans un seul fichier .clipix, puis rouvrez-le pour continuer.</p><div class="row"><button id="projectSave" class="primary">Enregistrer le projet</button></div><div class="row"><button id="projectOpen">Ouvrir un projet</button></div><p class="hint">Fichier local. Limite de 250 Mo de médias par projet dans cette version.</p><button id="projectClose">Fermer</button></dialog><div id="modal"><div class="box">
+<dialog id="mobileOptions"><h2>Options du projet</h2><button id="mobileHelp">Aide et démo</button><button id="mobileTheme">Changer le thème</button><button id="mobileRename">Renommer le projet</button><label for="mobileBg">Couleur de fond</label><input id="mobileBg" type="color" value="#000000"><button id="mobileClose">Fermer</button></dialog><dialog id="projectDialog"><h2>Mon projet</h2><p class="hint">Enregistrez le montage et ses médias dans un seul fichier .clipix, puis rouvrez-le pour continuer.</p><div class="row"><button id="projectSave" class="primary">Enregistrer le projet</button></div><div class="row"><button id="projectOpen">Ouvrir un projet</button></div><p class="hint">Fichier local. Limite de 250 Mo de médias par projet dans cette version.</p><button id="projectClose">Fermer</button></dialog><div id="modal"><div class="box">
   <h3 style="margin:0">Exportation en cours…</h3>
   <div class="hint" id="mtxt">La vidéo est lue une fois en temps réel pour être enregistrée. Ne changez pas d'onglet.</div>
   <div class="bar"><i id="mbar"></i></div>
@@ -606,7 +675,7 @@ function crossVol(c, s, d){
    5. RENDU DU CANVAS
    ========================================================= */
 const cv = $("#cv"), ctx = cv.getContext("2d");
-function resize(){ const [w,h] = RES[S.ratio]; cv.width = w; cv.height = h; }
+function resize(){ const [w,h] = RES[S.ratio]; cv.width = w; cv.height = h; requestAnimationFrame(fitPreview); }
 function filterCSS(f){
   return `brightness(${f.b}%) contrast(${f.c}%) saturate(${f.s}%) grayscale(${f.g}%) sepia(${f.sp}%) hue-rotate(${f.hue}deg) blur(${f.blur}px)`;
 }
@@ -1173,7 +1242,7 @@ function renderLib(){
 function slider(key, label, min, max, step, val, unit = ""){
   return `<div class="row"><label>${label}<span id="v_${key}">${val}${unit}</span></label><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`;
 }
-const isMobile = () => matchMedia("(max-width:820px)").matches;
+const isMobile = () => matchMedia("(max-width:820px), (max-width:1100px) and (max-height:500px)").matches;
 function openProps(){ if (isMobile() && findSel()) document.body.classList.add("propsOpen"); }
 function closeProps(){ document.body.classList.remove("propsOpen"); }
 function renderProps(){
@@ -1541,7 +1610,34 @@ async function readProject(file){
  }catch(e){for(const x of bank.values())URL.revokeObjectURL(x.url);throw e;}
 }
 async function openProject(file){if(projectBusy||exporting)return;if(totalDur()&&!confirm("Remplacer le montage actuel ? Enregistrez-le d’abord si nécessaire."))return;pause();projectProgress(true,"Ouverture du projet…");try{const p=await readProject(file);for(const id in els){if(!els[id].img){els[id].el.pause();disconnectMedia(els[id]);}delete els[id];}for(const id in media){URL.revokeObjectURL(media[id].url);delete media[id];}for(const [id,m] of p.bank)media[id]=m;lutBank.clear();for(const [id,l] of p.luts)lutBank.set(id,l);S=p.state;sel=null;past=[];future=[];T=0;$("#projectTitle").textContent=p.title;$("#deliverName").value=p.title;afterLoad();seek(p.time);toast("Projet restauré");}catch(e){toast("Projet : "+e.message);}finally{projectProgress(false);}}
-resize(); renderTabs(); renderAll();
+/* Mobile viewport containment: the canvas keeps its native export size. */
+const mobileOptions=$("#mobileOptions");
+$("#mobileMenu").onclick=()=>{if(exporting||projectBusy)return;$("#mobileBg").value=S.bg;mobileOptions.showModal();};
+$("#mobileClose").onclick=()=>mobileOptions.close();
+$("#mobileHelp").onclick=()=>{mobileOptions.close();$("#testBtn").click();};
+$("#mobileTheme").onclick=()=>{$("#themeBtn").click();};
+$("#mobileRename").onclick=()=>{mobileOptions.close();renameProject();};
+$("#mobileBg").onchange=e=>{commit();S.bg=e.target.value;$("#bgcol").value=S.bg;draw();};
+function fitPreview(){
+ const stage=$("#stage"),style=getComputedStyle(stage);
+ const w=Math.max(0,stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+ const h=Math.max(0,stage.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom));
+ const scale=Math.min(w/cv.width,h/cv.height);
+ if(!Number.isFinite(scale))return;
+ cv.style.width=Math.max(0,Math.floor(cv.width*scale))+"px";
+ cv.style.height=Math.max(0,Math.floor(cv.height*scale))+"px";
+}
+function fitViewport(){
+ const v=window.visualViewport;
+ const height=v&&Math.abs(v.scale-1)<.01?Math.min(innerHeight,v.height):innerHeight;
+ document.documentElement.style.setProperty("--app-height",Math.floor(height)+"px");
+ if(isMobile())$("#app").style.gridTemplateRows="";
+ requestAnimationFrame(fitPreview);
+}
+window.addEventListener("resize",fitViewport);
+if(window.visualViewport)window.visualViewport.addEventListener("resize",fitViewport);
+if(window.ResizeObserver)new ResizeObserver(fitPreview).observe($("#stage"));
+resize(); renderTabs(); renderAll();fitViewport();
 </script>
 </body>
 </html>
