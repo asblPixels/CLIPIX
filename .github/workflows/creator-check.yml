@@ -6,12 +6,18 @@ on:
       - index.html
       - docs/creator-check.py
       - .github/workflows/creator-check.yml
+  pull_request:
+    branches: [feature/clipix-creator-ui, release/android-pro-studio, main]
   workflow_dispatch:
+concurrency:
+  group: creator-check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - run: python -m pip install playwright
