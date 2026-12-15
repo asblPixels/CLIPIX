@@ -232,6 +232,7 @@ with sync_playwright() as p:
     assert page.evaluate("S.audios.filter(a=>media[a.media]?.name==='Silence-test.wav').length===2")
     page.evaluate("undo()")
     assert page.evaluate("S.audios.filter(a=>media[a.media]?.name==='Silence-test.wav').length===1")
+    page.evaluate("""() => {const a=S.audios.find(a=>media[a.media]?.name==="Silence-test.wav");sel={kind:"a",id:a.id};renderAll();}""")
     page.locator("#audioAssistOpen").click()
     page.wait_for_function("analysisSession?.result != null",timeout=30000)
     page.locator("#applyPeak").click()
