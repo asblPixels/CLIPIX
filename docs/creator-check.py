@@ -88,7 +88,10 @@ with sync_playwright() as p:
     project.value.save_as("/tmp/clipix-check.clipix")
     assert Path("/tmp/clipix-check.clipix").read_bytes()[:8]==b"CLIPIX01"
     page.on("dialog", lambda d: d.accept())
+    page.evaluate('sel={kind:"o",id:S.overlays[0].id};delSel()')
+    assert page.evaluate("S.overlays.length===0")
     page.locator("#projectFile").set_input_files("/tmp/clipix-check.clipix")
+    page.wait_for_function('!projectBusy && S.overlays.length===1',timeout=60000)
     page.locator("#modal").wait_for(state="hidden",timeout=60000)
     assert page.evaluate("S.overlays.length===1 && S.overlays[0].keyEnabled && Object.keys(media).length===4")
     page.set_viewport_size({"width":430,"height":932})
