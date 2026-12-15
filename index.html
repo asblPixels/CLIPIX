@@ -236,6 +236,8 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
 @media(max-width:820px) and (max-height:640px){#app{grid-template-rows:42px minmax(100px,1fr) 155px 43px minmax(100px,26dvh)}#view .panelTitle{display:none}#tlwrap{--h:32px!important}#startOverlay p,.startIcon{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
  .assetCount{font-size:11px;color:var(--mute);font-weight:500;margin-left:4px}.transPreview{background:linear-gradient(135deg,#40516a 0 49%,#26323f 50%);font-size:26px}.assetCard:disabled .assetPreview{opacity:.55}.assetCard strong{min-height:28px}.assetCard:hover:not(:disabled) .assetPreview{filter:brightness(1.12)} #topbar .sp{min-width:0} @media(max-width:380px){#topbar .logo i,#testBtn{display:none}#topbar .logo{font-size:12px}#ratio{max-width:70px!important}}
+ .item.o{background:#a66b35}.overlayAdd{position:absolute;left:35px;top:4px;padding:0;width:26px;height:26px;min-height:26px;background:var(--panel2);color:var(--txt);border-radius:50%;font-size:15px}.overlayAdd:hover{border-color:var(--acc)}
+#tlwrap{--h:41px!important}#heads div{height:var(--h)}@media(max-width:820px){#tlwrap{--h:30px!important}}@media(max-width:820px) and (max-height:640px){#tlwrap{--h:25px!important}}
 </style>
 </head>
 <body>
@@ -287,11 +289,11 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}.exportPresets{displ
       <input type="range" id="zoom" min="10" max="300" value="60" style="width:140px">
     </div>
     <div id="tlwrap" style="--h:56px">
-      <div id="heads"><div><span>T</span> Texte</div><div><span>▣</span> Vidéo</div><div><span>♪</span> Audio</div></div>
+      <div id="heads"><div><span>T</span> Texte</div><div><span>▧</span> Incrust.</div><div><span>▣</span> Vidéo</div><div><span>♪</span> Audio</div></div>
       <div id="scroll">
         <div id="tracks">
           <div id="ruler"></div>
-          <div class="track" id="trT"></div>
+          <div class="track" id="trT"></div><div class="track" id="trO"></div>
           <div class="track main" id="trV"></div>
           <div class="track" id="trA"></div>
           <div id="ph"></div>
@@ -478,6 +480,7 @@ function addMedia(id, atIndex){
   }
   syncEls(); renderAll(); if(sel.kind==="v"&&!playing){const c=findSel();seek(layout().starts.get(c.id));}
 }
+function addOverlay(id,at=T){const m=media[id];if(!m||m.type==="audio"||exporting)return;commit();const c={id:uid(),media:id,at:Math.max(0,at),in:0,out:m.duration,speed:1,volume:1,fit:"contain",zoom:.42,panX:26,panY:26,opacity:1,filter:"Aucun",f:{...FILTERS.Aucun},trans:"none",kb:false,mute:true};S.overlays.push(c);sel={kind:"o",id:c.id};syncEls();renderAll();seek(c.at);openProps();toast("Incrustation ajoutée");}
 function addText(p){
   if(exporting)return;commit();
   const x = { id:uid(), text:p.text, start:T, dur:3, x:.5, y:p.label === "Sous-titre" ? .82 : .4, size:p.size, color:p.color,
@@ -508,7 +511,7 @@ function applyMix(chain,item){
 }
 function connectMedia(e){const src=AC.createMediaElementSource(e.el);e.chain=makeAudioChain(AC,src,master);e.gain=e.chain.gain;}
 function disconnectMedia(e){if(!e.chain)return;for(const k of ["source","gain","hp","low","mid","high","comp","makeup","pan","dry","wet"])try{e.chain[k].disconnect();}catch(_){}}
-function audioSelection(){const o=findSel();return o&&sel&&(sel.kind==="a"||sel.kind==="v"&&media[o.media]?.type==="video")?o:null;}
+function audioSelection(){const o=findSel();return o&&sel&&(sel.kind==="a"||["v","o"].includes(sel.kind)&&media[o.media]?.type==="video")?o:null;}
 function renderMixer(B){
  const c=audioSelection(),p={...MIX_DEFAULT,...c?.mix};
  B.innerHTML='<h3>Mixage audio</h3><canvas id="audioMeter" width="240" height="44" style="width:100%;background:#090b11;border:1px solid #444"></canvas><p class="hint">Crête du mix stéréo (dBFS). '+(c?'Traitement du média sélectionné.':'Sélectionnez une piste audio ou un clip vidéo.')+'</p>'+(c?'<label>Preset audio</label><select id="mixPreset"><option value="">Choisir…</option>'+Object.keys(MIX_PRESETS).map(n=>'<option>'+esc(n)+'</option>').join("")+'</select>'+MIX_FIELDS.map(([k,label,min,max,step])=>'<div class="row"><label>'+label+' <span data-mval="'+k+'">'+p[k]+'</span></label><input type="range" data-mix="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'"></div>').join("")+'<div class="fxActions"><button id="mixReset">Réinitialiser</button><button id="mixAll">Copier aux médias audio</button></div>':'');
@@ -516,7 +519,7 @@ function renderMixer(B){
  B.querySelector("#mixPreset").onchange=e=>{if(!e.target.value||exporting)return;commit();c.mix={...MIX_DEFAULT,...MIX_PRESETS[e.target.value]};applyMix(els[c.id]?.chain,c);renderAll();};
  B.querySelectorAll("[data-mix]").forEach(b=>{let snap=null;b.oninput=()=>{if(exporting)return;if(!snap)snap=JSON.stringify(S);c.mix={...MIX_DEFAULT,...c.mix,[b.dataset.mix]:+b.value};B.querySelector('[data-mval="'+b.dataset.mix+'"]').textContent=b.value;applyMix(els[c.id]?.chain,c);};b.onchange=()=>{if(snap){past.push(snap);if(past.length>100)past.shift();future=[];snap=null;renderTimeline();}};});
  B.querySelector("#mixReset").onclick=()=>{if(exporting)return;commit();delete c.mix;applyMix(els[c.id]?.chain,c);renderAll();};
- B.querySelector("#mixAll").onclick=()=>{if(exporting||!confirm("Copier ce traitement aux clips audio et vidéo ?"))return;commit();for(const x of [...S.audios,...S.clips.filter(x=>media[x.media]?.type==="video")]){x.mix={...MIX_DEFAULT,...c.mix};applyMix(els[x.id]?.chain,x);}renderAll();};
+ B.querySelector("#mixAll").onclick=()=>{if(exporting||!confirm("Copier ce traitement aux clips audio et vidéo ?"))return;commit();for(const x of [...S.audios,...[...S.clips,...S.overlays].filter(x=>media[x.media]?.type==="video")]){x.mix={...MIX_DEFAULT,...c.mix};applyMix(els[x.id]?.chain,x);}renderAll();};
 }
 let lastMeter=0;const meterSamples=new Float32Array(1024);
 function updateMeter(now){const el=document.getElementById("audioMeter");if(!el||now-lastMeter<80)return;lastMeter=now;let peak=0;if(masterMeter&&playing){const a=meterSamples;masterMeter.getFloatTimeDomainData(a);for(const n of a)peak=Math.max(peak,Math.abs(n));}const db=Math.max(-60,20*Math.log10(Math.max(peak,.001))),g=el.getContext("2d");g.clearRect(0,0,240,44);g.fillStyle="#262c36";g.fillRect(8,8,224,13);g.fillStyle=db>=-1?"#ff5151":db>=-6?"#ffc04c":"#35c58c";g.fillRect(8,8,224*clamp((db+60)/60,0,1),13);g.fillStyle="#e9ebf0";g.font="11px sans-serif";g.fillText(db.toFixed(1)+" dBFS",8,35);g.fillText("-60 / 0",175,35);}
@@ -832,7 +835,7 @@ function draw(){
   }
   for(const c of S.overlays)if(T>=c.at&&T<c.at+clipDur(c))drawClip(c,c.at,clipDur(c),c.opacity??1);
   for (const x of S.texts) if (T >= x.start && T < x.start + x.dur) drawText(x);
-  if (!playing && sel && sel.kind === "t"){ const x = findSel(); if (x && T >= x.start && T < x.start + x.dur && x._box){
+  if (!exporting && !playing && sel && sel.kind === "t"){ const x = findSel(); if (x && T >= x.start && T < x.start + x.dur && x._box){
     ctx.save(); ctx.strokeStyle = "#ffb020"; ctx.setLineDash([10,6]); ctx.lineWidth = 3; const b = x._box; ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.restore(); } }
 }
 function drawText(x){
@@ -924,6 +927,7 @@ function renderTimeline(){
     return `<div class="item v ${isSel("v", c.id) ? "sel" : ""}" data-k="v" data-id="${c.id}" style="left:${x}px;width:${wd}px;background-image:url('${m.thumb || ""}')">
       <div class="h l"></div><span class="lab">${esc(m.name || "?")}</span>${badges ? `<span class="fx">${esc(badges)}</span>` : ""}<div class="h r"></div></div>`;
   }).join("") || `<div class="hint" style="padding:18px 10px">Glissez une vidéo ou une image ici</div>`;
+  $("#trO").innerHTML=S.overlays.map(c=>`<div class="item o ${isSel("o",c.id)?"sel":""}" data-k="o" data-id="${c.id}" style="left:${c.at*pps}px;width:${clipDur(c)*pps}px"><div class="h l"></div><span class="lab">▧ ${esc(media[c.media]?.name||"Incrustation")}</span><div class="h r"></div></div>`).join("")||`<div class="hint" style="padding:8px">Glissez un média ici pour le superposer</div>`;
   trT.innerHTML = S.texts.map(x => `<div class="item t ${isSel("t", x.id) ? "sel" : ""}" data-k="t" data-id="${x.id}" style="left:${x.start * pps}px;width:${x.dur * pps}px">
       <div class="h l"></div><span class="lab">T  ${esc(x.text.split("\n")[0])}</span><div class="h r"></div></div>`).join("");
   trA.innerHTML = S.audios.map(a => `<div class="item a ${isSel("a", a.id) ? "sel" : ""}" data-k="a" data-id="${a.id}" style="left:${a.at * pps}px;width:${(a.out - a.in) * pps}px">
@@ -979,6 +983,8 @@ window.addEventListener("pointermove", ev => {
       drag.idx = idx; drag.el.style.transform = `translateX(${x - drag.x0}px)`; drag.el.style.opacity = .7; drag.el.style.zIndex = 9;
       showDropMark(idx, o.id);
     }
+  } else if(drag.k==="o"){
+    const m=media[o.media];if(drag.mode==="move")o.at=snapTime(Math.max(0,g.at+dt),o.id,clipDur(o));else if(drag.side==="l"){const ni=clamp(g.in+dt*o.speed,0,o.out-.1);o.at=Math.max(0,g.at+(ni-g.in)/o.speed);o.in=ni;}else o.out=m.type==="image"?Math.max(o.in+.1,g.out+dt*o.speed):clamp(g.out+dt*o.speed,o.in+.1,m.duration);renderTimeline();seek(T);
   } else if (drag.k === "t"){
     if (drag.mode === "move") o.start = snapTime(Math.max(0,g.start+dt),o.id,o.dur);
     else if (drag.side === "l"){ const ns = clamp(g.start + dt, 0, g.start + g.dur - 0.2); o.dur = g.dur + (g.start - ns); o.start = ns; }
@@ -1012,7 +1018,7 @@ function showDropMark(idx, skipId){
   const mk = document.createElement("div"); mk.className = "dropmark"; mk.style.left = t * pps + "px"; trV.appendChild(mk);
 }
 // glisser un média de la bibliothèque vers la timeline
-["trV","trA","trT"].forEach(id => {
+["trV","trA","trT","trO"].forEach(id => {
   const tr = $("#" + id);
   tr.addEventListener("dragover", e => e.preventDefault());
   tr.addEventListener("drop", e => {
@@ -1021,6 +1027,7 @@ function showDropMark(idx, skipId){
     if (mid){
       const m = media[mid];
       const x = e.clientX - $("#tracks").getBoundingClientRect().left;
+      if(id==="trO"&&m.type!=="audio"){addOverlay(mid,Math.max(0,x/pps));return;}
       if (m.type === "audio"){ const old = T; T = x / pps; addMedia(mid); T = old; return; }
       let idx = 0; const L = layout();
       for (const c of S.clips){ if (x > (L.starts.get(c.id) + clipDur(c) / 2) * pps) idx++; }
@@ -1042,6 +1049,7 @@ function splitAt(){
     if (cut <= o.in + 0.05 || cut >= o.out - 0.05){ past.pop(); return; }
     const b = JSON.parse(JSON.stringify(o)); b.id = uid(); b.in = cut; b.trans = "none"; o.out = cut;
     S.clips.splice(S.clips.indexOf(o) + 1, 0, b); sel = { kind:"v", id:b.id };
+  } else if(k==="o"){const cut=o.in+(T-o.at)*o.speed;if(cut<=o.in+.05||cut>=o.out-.05){past.pop();return;}const b=JSON.parse(JSON.stringify(o));b.id=uid();b.at=T;b.in=cut;o.out=cut;S.overlays.splice(S.overlays.indexOf(o)+1,0,b);sel={kind:"o",id:b.id};
   } else if (k === "t"){
     const r = T - o.start; if (r <= 0.05 || r >= o.dur - 0.05){ past.pop(); return; }
     const b = { ...o, id:uid(), start:T, dur:o.dur - r }; o.dur = r; S.texts.push(b); sel = { kind:"t", id:b.id };
@@ -1054,7 +1062,7 @@ function splitAt(){
 function delSel(){
   if(exporting)return;
   if (!sel) return; commit();
-  const k = sel.kind === "v" ? "clips" : sel.kind === "t" ? "texts" : "audios";
+  const k = sel.kind === "v" ? "clips" : sel.kind==="o"?"overlays":sel.kind === "t" ? "texts" : "audios";
   S[k] = S[k].filter(x => x.id !== sel.id); sel = null; syncEls(); renderAll(); seek(T);
 }
 function dupSel(){
@@ -1062,6 +1070,7 @@ function dupSel(){
   const o = findSel(); if (!o) return; commit();
   const b = JSON.parse(JSON.stringify(o)); b.id = uid();
   if (sel.kind === "v") S.clips.splice(S.clips.indexOf(o) + 1, 0, b);
+  else if(sel.kind==="o"){b.at=o.at+clipDur(o);S.overlays.push(b);}
   else if (sel.kind === "t"){ b.start = o.start + o.dur; S.texts.push(b); }
   else { b.at = o.at + (o.out - o.in); S.audios.push(b); }
   sel = { kind:sel.kind, id:b.id }; syncEls(); renderAll();
@@ -1107,7 +1116,7 @@ $("#tabs").onclick=e=>{const b=e.target.closest("button");if(b)setTab(b.dataset.
 let mediaSearch="",mediaType="all";
 function mediaCard(m){
   return `<div class="media" draggable="true" data-m="${m.id}">${m.type === "audio" ? '<div class="ph">♪</div>' : `<img src="${m.thumb}" alt="">`}
-    <button class="add" data-add="${m.id}" title="Ajouter à la timeline">+</button><span class="d">${m.type === "image" ? "IMG" : fmt(m.duration).slice(0,5)}</span><div class="n">${esc(m.name)}</div></div>`;
+    <button class="add" data-add="${m.id}" title="Ajouter à la timeline">+</button>${m.type!=="audio"?`<button class="overlayAdd" data-overlay="${m.id}" title="Ajouter en incrustation" aria-label="Incruster ${esc(m.name)}">▧</button>`:""}<span class="d">${m.type === "image" ? "IMG" : fmt(m.duration).slice(0,5)}</span><div class="n">${esc(m.name)}</div></div>`;
 }
 const transitionIcons={none:"—",fade:"◐",cross:"◒",slide:"➜",zoom:"⊕",wipe:"▐",iris:"◉",white:"○",flash:"ϟ",vertical:"↓",split:"↔"};
 let samplePreview="";
@@ -1131,14 +1140,14 @@ function renderLib(){
     const q=B.querySelector("#mediaSearch"),type=B.querySelector("#mediaType"),grid=B.querySelector("#mediaGrid");q.value=mediaSearch;type.value=mediaType;
     function populate(){const found=list.filter(m=>(tab==="audio"||mediaType==="all"||m.type===mediaType)&&m.name.toLocaleLowerCase().includes(mediaSearch.toLocaleLowerCase()));grid.innerHTML=found.map(mediaCard).join("")||(list.length?'<p class="hint">Aucun média trouvé.</p>':'');
       grid.querySelectorAll(".media").forEach(n=>{n.ondragstart=e=>e.dataTransfer.setData("text/clipix",n.dataset.m);n.ondblclick=e=>{if(!e.target.closest("button")){addMedia(n.dataset.m);}};});
-      grid.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addMedia(b.dataset.add));
+      grid.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addMedia(b.dataset.add));grid.querySelectorAll("[data-overlay]").forEach(b=>b.onclick=()=>addOverlay(b.dataset.overlay));
     }
     q.oninput=()=>{mediaSearch=q.value;populate();};type.onchange=()=>{mediaType=type.value;populate();};populate();
   } else if (tab === "text"){
     B.innerHTML='<h3>Modèles de texte</h3><div class="assetGrid">'+TEXT_PRESETS.map((p,i)=>'<button class="assetCard" data-p="'+i+'"><span class="assetPreview" style="background:linear-gradient(145deg,#2c3442,#111820)"><span class="sampleTitle" style="font-family:'+esc(p.font)+';color:'+esc(p.color)+';'+(p.stroke?'-webkit-text-stroke:.5px '+esc(p.stroke)+';':'')+(p.bg?'background:'+esc(p.bg)+';':'')+'">'+esc(p.text)+'</span></span><strong>'+esc(p.label)+'</strong></button>').join("")+'</div><p class="hint">Cliquez sur un modèle pour l’ajouter à la tête de lecture. Déplacez ensuite le texte dans l’aperçu.</p>';
     B.querySelectorAll("[data-p]").forEach(b => b.onclick = () => addText(TEXT_PRESETS[b.dataset.p]));
   } else if (tab === "filter"){
-    const c = sel && sel.kind === "v" ? findSel() : null;
+    const c = fxSelection();
     B.innerHTML = `<h3>Filtres</h3>${c ? "" : '<p class="hint">Sélectionnez d\'abord un clip vidéo dans la timeline.</p>'}
       <div class="assetGrid">${Object.keys(FILTERS).map(f=>`<button class="assetCard ${c&&c.filter===f?"on":""}" data-f="${esc(f)}" ${c?"":"disabled"}><span class="assetPreview"><img alt="" src="${esc(filterPreview(c))}" style="filter:${filterCSS(FILTERS[f])}"></span><strong>${esc(f)}</strong></button>`).join("")}</div>
       ${c ? '<button style="margin-top:12px;width:100%" id="fAll">Appliquer à tous les clips</button>' : ""}`;
@@ -1172,7 +1181,7 @@ function renderProps(){
     <div class="sec"><h3>Raccourcis</h3><p class="hint">Espace : lecture/pause<br>S : couper<br>Suppr : supprimer<br>Ctrl+D : dupliquer<br>Ctrl+Z / Ctrl+Y : annuler / rétablir<br>← → : image par image<br>Ctrl+molette : zoom timeline</p></div>`;
     return;
   }
-  if (sel.kind === "v"){
+  if (["v","o"].includes(sel.kind)){
     const m = media[o.media];
     P.innerHTML = `<h3>Clip — ${esc(m.name)}</h3>
       ${m.type === "video" ? slider("speed", "Vitesse", .25, 4, .25, o.speed, "×") + slider("volume", "Volume", 0, 2, .05, o.volume) +
@@ -1188,6 +1197,7 @@ function renderProps(){
     P.querySelector("[data-s=fit]").value = o.fit;
     P.insertAdjacentHTML("beforeend",trimControls(o,m)+(m.type==="video"?'<div class="sec"><h3>Audio du clip</h3>'+slider("fadeIn","Fondu entrée",0,5,.1,o.fadeIn||0," s")+slider("fadeOut","Fondu sortie",0,5,.1,o.fadeOut||0," s")+'<button id="detachAudio" style="width:100%">Détacher le son</button></div>':''));
     P.insertAdjacentHTML("beforeend",motionControls(o));
+    P.insertAdjacentHTML("beforeend",`<div class="sec"><h3>Incrustation / fond vert</h3>${sel.kind==="o"?slider("opacity","Opacité",0,1,.01,o.opacity??1):""}<div class="row"><label><input type="checkbox" data-c="keyEnabled" ${o.keyEnabled?"checked":""}> Supprimer une couleur</label><input type="color" data-col="keyColor" value="${o.keyColor||"#00ff00"}"></div>${slider("keyTolerance","Tolérance",0,1.3,.01,o.keyTolerance??.35)}${slider("keySoftness","Douceur du contour",.01,.5,.01,o.keySoftness??.12)}</div>`);
   } else if (sel.kind === "t"){
     P.innerHTML = `<h3>Texte</h3>
       <div class="row"><textarea data-t="text" rows="3">${esc(o.text)}</textarea></div>
@@ -1225,7 +1235,7 @@ function bindProEdits(o,P){
  const get=id=>P.querySelector("#"+id);
  if(get("trimApply"))get("trimApply").onclick=()=>{if(exporting)return;const m=media[o.media],max=m.type==="image"?Math.max(20,o.out):m.duration,from=Number(get("trimIn").value),to=Number(get("trimOut").value);if(!Number.isFinite(from)||!Number.isFinite(to)||from<0||to>max+.011||to-from<.05)return toast("Points de montage invalides");commit();o.in=from;o.out=Math.min(to,max);renderAll();seek(T);};
  if(get("motionApply"))get("motionApply").onclick=()=>{if(exporting)return;const fields=["motionZoom","motionX","motionY","motionRotation"].map(id=>Number(get(id).value));if(!fields.every(Number.isFinite))return toast("Valeurs invalides");commit();if(get("motionOn").checked)o.motion={endZoom:clamp(fields[0],.5,3),endX:clamp(fields[1],-100,100),endY:clamp(fields[2],-100,100),endRotation:clamp(fields[3],-180,180),ease:get("motionEase").value};else delete o.motion;fxChanged(o);};
- if(get("detachAudio"))get("detachAudio").onclick=()=>{if(exporting)return;if(o.mute)return toast("Le son du clip est déjà coupé");if(o.speed!==1)return toast("Rétablissez une vitesse de 1× avant de détacher le son");commit();const a={id:uid(),media:o.media,at:layout().starts.get(o.id),in:o.in,out:o.out,volume:o.volume,fadeIn:o.fadeIn||0,fadeOut:o.fadeOut||0,mix:o.mix?{...o.mix}:undefined};S.audios.push(a);o.mute=true;sel={kind:"a",id:a.id};syncEls();renderAll();seek(T);toast("Son détaché sur la piste audio");};
+ if(get("detachAudio"))get("detachAudio").onclick=()=>{if(exporting)return;if(o.mute)return toast("Le son du clip est déjà coupé");if(o.speed!==1)return toast("Rétablissez une vitesse de 1× avant de détacher le son");commit();const a={id:uid(),media:o.media,at:sel.kind==="o"?o.at:layout().starts.get(o.id),in:o.in,out:o.out,volume:o.volume,fadeIn:o.fadeIn||0,fadeOut:o.fadeOut||0,mix:o.mix?{...o.mix}:undefined};S.audios.push(a);o.mute=true;sel={kind:"a",id:a.id};syncEls();renderAll();seek(T);toast("Son détaché sur la piste audio");};
 }
 function bindProps(o){
   const P = $("#props");
@@ -1324,7 +1334,7 @@ async function exportWav(o){
  const dur=totalDur();if(dur>900)return toast("WAV : durée maximale de 15 minutes");if(!window.OfflineAudioContext)return toast("Rendu audio hors ligne indisponible");
  pause();let cancelled=false;const job={finish(){}};exporting=job;$("#modal").style.display="flex";$("#mbar").style.width="0";$("#mtxt").textContent="Décodage des pistes audio…";$("#mcancel").onclick=()=>{cancelled=true;$("#mtxt").textContent="Annulation demandée…";};
  try{
-  const snapshot=JSON.parse(JSON.stringify(S)),L=layout(),items=[...snapshot.clips.filter(c=>media[c.media]?.type==="video"&&!c.mute).map(c=>({...c,at:L.starts.get(c.id),video:true})),...snapshot.audios.filter(a=>!a.mute)];
+  const snapshot=JSON.parse(JSON.stringify(S)),L=layout(),items=[...snapshot.clips.filter(c=>media[c.media]?.type==="video"&&!c.mute).map(c=>({...c,at:L.starts.get(c.id),video:true})),...snapshot.overlays.filter(c=>media[c.media]?.type==="video"&&!c.mute).map(c=>({...c,video:true})),...snapshot.audios.filter(a=>!a.mute)];
   const offline=new OfflineAudioContext(2,Math.ceil(dur*o.sampleRate),o.sampleRate),decoded=new Map();
   for(let i=0;i<items.length;i++){
    if(cancelled)return;const a=items[i],m=media[a.media];if(!decoded.has(a.media)){try{const raw=await fetch(m.url).then(r=>r.arrayBuffer());decoded.set(a.media,await offline.decodeAudioData(raw));}catch(e){throw Error("Impossible de décoder "+m.name+" ; utilisez Audio uniquement en temps réel.");}}
@@ -1428,13 +1438,13 @@ function testSound(){
 }
 document.getElementById("demoBtn").onclick=async()=>{
   const btn=document.getElementById("demoBtn"), hint=document.getElementById("testHint");
-  if(S.clips.length||S.texts.length||S.audios.length||exporting){hint.textContent="Ouvrez une nouvelle page ou videz la timeline avant de charger la démo.";return;}
+  if(S.clips.length||S.overlays.length||S.texts.length||S.audios.length||exporting){hint.textContent="Ouvrez une nouvelle page ou videz la timeline avant de charger la démo.";return;}
   btn.disabled=true;hint.textContent="Création des médias locaux…";
   try{
     const files=[await testImage("SCÈNE 01",["#13243c","#177f96"]),await testImage("SCÈNE 02",["#401b56","#c46b39"]),testSound()];
     const items=[];
     for(const f of files){const m={id:uid(),type:f.type.startsWith("image/")?"image":"audio",name:f.name,url:URL.createObjectURL(f),duration:5,thumb:""};try{await probe(m);}catch(e){URL.revokeObjectURL(m.url);throw e;}items.push(m);}
-    if(S.clips.length||S.texts.length||S.audios.length||exporting){for(const m of items)URL.revokeObjectURL(m.url);throw new Error("Timeline modifiée pendant la préparation");}
+    if(S.clips.length||S.overlays.length||S.texts.length||S.audios.length||exporting){for(const m of items)URL.revokeObjectURL(m.url);throw new Error("Timeline modifiée pendant la préparation");}
     pause();seek(0);commit();S.ratio="16:9";document.getElementById("ratio").value=S.ratio;resize();
     for(const m of items){media[m.id]=m;if(m.type==="audio")seek(0);addMedia(m.id);}seek(0);
     S.audios[S.audios.length-1].volume=.35;
@@ -1460,18 +1470,18 @@ $("#advancedBtn").onclick=()=>{advancedView=!advancedView;$("#advancedBtn").setA
 $("#compareBtn").onclick=()=>{if(exporting)return;compareBefore=!compareBefore;$("#compareBtn").setAttribute("aria-pressed",String(compareBefore));$("#compareBtn").textContent=compareBefore?"Avant (actif)":"Avant / Après";draw();};
 $("#fitTimeline").onclick=()=>{pps=clamp(($("#scroll").clientWidth-30)/Math.max(totalDur(),1),10,300);$("#zoom").value=pps;renderTimeline();$("#scroll").scrollLeft=0;};
 $("#snapBtn").onclick=()=>{snapEnabled=!snapEnabled;$("#snapBtn").setAttribute("aria-pressed",String(snapEnabled));};
-function snapTime(t,id,length=0){if(!snapEnabled)return t;const points=[0,T],L=layout();for(const c of S.clips)if(c.id!==id){const a=L.starts.get(c.id);points.push(a,a+clipDur(c));}for(const c of S.texts)if(c.id!==id)points.push(c.start,c.start+c.dur);for(const a of S.audios)if(a.id!==id)points.push(a.at,a.at+a.out-a.in);let best=t,error=9/pps;for(const p of points)for(const edge of [0,length]){const v=p-edge;if(v>=0&&Math.abs(v-t)<error){best=v;error=Math.abs(v-t);}}return best;}
+function snapTime(t,id,length=0){if(!snapEnabled)return t;const points=[0,T],L=layout();for(const c of S.clips)if(c.id!==id){const a=L.starts.get(c.id);points.push(a,a+clipDur(c));}for(const c of S.overlays)if(c.id!==id)points.push(c.at,c.at+clipDur(c));for(const c of S.texts)if(c.id!==id)points.push(c.start,c.start+c.dur);for(const a of S.audios)if(a.id!==id)points.push(a.at,a.at+a.out-a.in);let best=t,error=9/pps;for(const p of points)for(const edge of [0,length]){const v=p-edge;if(v>=0&&Math.abs(v-t)<error){best=v;error=Math.abs(v-t);}}return best;}
 function updateCreatorUI(){
- const empty=!S.clips.length&&!S.texts.length&&!S.audios.length;
+ const empty=!S.clips.length&&!S.overlays.length&&!S.texts.length&&!S.audios.length;
  $("#startOverlay").hidden=!empty;
  const o=findSel(),P=$("#props"),Q=$("#quickProps");
  if(!o){Q.innerHTML="";return;}
  const k=sel.kind;
- Q.innerHTML=k==="v"?'<button data-quick="fit">'+(o.fit==="cover"?"Ajuster":"Remplir")+'</button><button data-quick="rotate">Pivoter 90°</button><button data-quick="color">Couleur</button><button data-quick="fx">Effets</button>':k==="a"?'<button data-quick="mix">Mixage</button><button data-quick="mute">Muet</button>':'<button data-quick="center">Centrer</button>';
+ Q.innerHTML=["v","o"].includes(k)?'<button data-quick="fit">'+(o.fit==="cover"?"Ajuster":"Remplir")+'</button><button data-quick="rotate">Pivoter 90°</button><button data-quick="color">Couleur</button><button data-quick="fx">Effets</button>':k==="a"?'<button data-quick="mix">Mixage</button><button data-quick="mute">Muet</button>':'<button data-quick="center">Centrer</button>';
  Q.querySelectorAll("button").forEach(b=>b.onclick=()=>{if(exporting)return;const x=b.dataset.quick;if(x==="color"||x==="fx"||x==="mix"){setTab(x==="color"?"grade":x);return;}commit();if(x==="fit")o.fit=o.fit==="cover"?"contain":"cover";if(x==="rotate")o.rotation=((o.rotation||0)+90+180)%360-180;if(x==="mute")o.mute=!o.mute;if(x==="center"){o.x=.5;o.y=.5;}renderAll();seek(T);});
  // Convert the existing advanced sections to native collapsible disclosure widgets.
  P.querySelectorAll(".sec").forEach(sec=>{if(sec.querySelector("details"))return;const title=sec.querySelector("h3");if(!title)return;const d=document.createElement("details"),sum=document.createElement("summary");sum.textContent=title.textContent;title.remove();while(sec.firstChild)d.appendChild(sec.firstChild);d.prepend(sum);d.open=advancedView;sec.appendChild(d);});
- if(k==="v")P.querySelectorAll("[data-k=rotation],[data-k=panX],[data-k=panY]").forEach(input=>{const row=input.closest(".row");if(row)row.hidden=!advancedView;});
+ if(["v","o"].includes(k))P.querySelectorAll("[data-k=rotation],[data-k=panX],[data-k=panY]").forEach(input=>{const row=input.closest(".row");if(row)row.hidden=!advancedView;});
 }
 const deliveryPresets={standard:{mode:"video",size:"native",fps:"30",rate:"8",audio:"192"},social:{mode:"video",size:"1080",fps:"30",rate:"8",audio:"192"},high:{mode:"video",size:"1080",fps:"60",rate:"32",audio:"320"},sound:{mode:"wav",sample:"48000"}};
 document.querySelectorAll("[data-deliver-preset]").forEach(b=>b.onclick=()=>{const p=deliveryPresets[b.dataset.deliverPreset];$("#deliverMode").value=p.mode;if(p.size)$("#deliverSize").value=p.size;if(p.fps)$("#deliverFps").value=p.fps;if(p.rate)$("#deliverRate").value=p.rate;if(p.audio)$("#deliverAudioRate").value=p.audio;if(p.sample)$("#deliverSample").value=p.sample;deliverRefresh();$("#deliverCodec").selectedIndex=0;document.querySelectorAll("[data-deliver-preset]").forEach(x=>x.classList.toggle("on",x===b));});
