@@ -12,8 +12,13 @@
       "title": "Recette navigateur, mobile et export",
       "scope": "docs/creator-check.py, CI, revue des journaux",
       "acceptance": "Vérifier la suite 49650364680; reproduire et corriger toute anomalie sans contourner les assertions. Tester les exports WAV/vidéo, les six dimensions mobiles, l'archive et les nouvelles commandes. Ne pas publier l'APK.",
-      "status": "A_FAIRE",
-      "url": "https://github.com/asblPixels/CLIPIX/issues/10"
+      "status": "VALIDEE",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/10",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680",
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650673821"
+      ],
+      "note": "Recette Chromium du périmètre antérieur réussie. Toute modification ultérieure requiert une nouvelle recette."
     },
     {
       "id": "CLX-002",
@@ -22,8 +27,12 @@
       "title": "Workflow guidé et ergonomie",
       "scope": "UI, accessibilité, aide, responsive",
       "acceptance": "Audit du parcours import→montage→son→export; limiter les manipulations; proposer des améliorations réellement utiles, sans supprimer les fonctions avancées. Captures Chromium.",
-      "status": "A_FAIRE",
-      "url": "https://github.com/asblPixels/CLIPIX/issues/11"
+      "status": "A_REVOIR",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/11",
+      "note": "Guide, repères et contrôle export implémentés; suite antérieure réussie. Revue indépendante UX non effectuée.",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680"
+      ]
     },
     {
       "id": "CLX-003",
@@ -32,8 +41,12 @@
       "title": "Animation et montage vidéo",
       "scope": "Moteur de rendu, images clés, transitions",
       "acceptance": "Vérifier interpolation, découpe, sauvegarde des images clés; préparer les courbes de vitesse avec synchronisation audio/vidéo. Ne pas changer le moteur audio sans coordination.",
-      "status": "A_FAIRE",
-      "url": "https://github.com/asblPixels/CLIPIX/issues/12"
+      "status": "A_REVOIR",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/12",
+      "note": "Images clés multiples et interpolation validées dans Chromium. Vitesse variable et revue indépendante restent à réaliser.",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680"
+      ]
     },
     {
       "id": "CLX-004",
@@ -42,8 +55,9 @@
       "title": "Voix off et nettoyage audio",
       "scope": "Microphone local, mixage, traitement audio",
       "acceptance": "Tester permission, refus, annulation et enregistrement; garantir arrêt du micro et insertion correcte. Étudier réduction de bruit et normalisation, sans envoi externe.",
-      "status": "A_FAIRE",
-      "url": "https://github.com/asblPixels/CLIPIX/issues/13"
+      "status": "A_REVOIR",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/13",
+      "note": "Dialogue voix off testé, mais pas de prise micro réelle ni de validation sur Android."
     },
     {
       "id": "CLX-005",
@@ -63,7 +77,18 @@
       "scope": "android/, README, changelog, captures",
       "acceptance": "Préparer versionCode supérieur à 2, nouvelle icône, signature compatible, recette physique; aucune release avant feu vert QA et autorisation. Documenter les limites du partage et micro WebView.",
       "status": "A_FAIRE",
-      "url": "https://github.com/asblPixels/CLIPIX/issues/15"
+      "url": "https://github.com/asblPixels/CLIPIX/issues/15",
+      "note": "APK Build 2 conservé; pas de publication de la branche Creator actuelle."
+    },
+    {
+      "id": "CLX-007",
+      "role": "QA-RELEASE",
+      "priority": "P0",
+      "title": "Récupération locale du montage",
+      "scope": "IndexedDB et tests de restauration",
+      "acceptance": "Récupérer après rechargement, effacer la copie, éviter le remplacement silencieux, préserver export et mobile.",
+      "status": "A_REVOIR",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/16"
     }
   ]
 }
