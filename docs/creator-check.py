@@ -212,6 +212,30 @@ with sync_playwright() as p:
     page.locator("#voiceOpen").click()
     assert page.locator("#voiceDialog").is_visible()
     page.locator("#voiceCancel").click()
+    # Analyze a real local PCM source with a known silent interval.
+    page.evaluate("""async () => {
+      const ac=new OfflineAudioContext(1,48000,16000),buf=ac.createBuffer(1,48000,16000),d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++) if(i<16000||i>=32000)d[i]=.25*Math.sin(i*2*Math.PI*440/16000);
+      const analysis=analyzeSignal(buf,0,3),gaps=findSilences(analysis.frames,-45,.6);
+      if(Math.abs(analysis.peak-.25)>.001||gaps.length!==1||Math.abs(gaps[0].start-1)>.051||Math.abs(gaps[0].end-2)>.051)throw Error("Signal analysis mismatch");
+      if(Math.abs(peakVolume(.5,-6)-1.002374)>.002)throw Error("Peak normalization mismatch");
+      const file=new File([pcmWav(buf)],"Silence-test.wav",{type:"audio/wav"});
+      await importFiles([file]);const m=Object.values(media).find(x=>x.name===file.name);seek(0);addMedia(m.id);setTab("mix");
+    }""")
+    page.locator("#audioAssistOpen").click()
+    page.wait_for_function("analysisSession?.result != null",timeout=30000)
+    page.locator("#detectSilence").click()
+    assert page.locator("[data-silence]").count()==1
+    capture("19-audio-assistant.png")
+    page.locator("#removeSilence").click()
+    page.wait_for_function("!document.getElementById('audioAssist').open")
+    assert page.evaluate("S.audios.filter(a=>media[a.media]?.name==='Silence-test.wav').length===2")
+    page.evaluate("undo()")
+    assert page.evaluate("S.audios.filter(a=>media[a.media]?.name==='Silence-test.wav').length===1")
+    page.locator("#audioAssistOpen").click()
+    page.wait_for_function("analysisSession?.result != null",timeout=30000)
+    page.locator("#applyPeak").click()
+    assert page.evaluate("Math.abs(findSel().volume-2)<.01")
     # Recovery is opt-in. Test a real browser reload and explicit restoration.
     page.wait_for_function("recoveryAvailable",timeout=10000)
     page.locator("#projectBtn").click()
