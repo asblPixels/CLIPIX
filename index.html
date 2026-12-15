@@ -234,6 +234,16 @@ textarea,input[type=text]{-webkit-user-select:text;user-select:text}
 <div id="toast"></div>
 <input type="file" id="file" multiple accept="video/*,image/*,audio/*" hidden>
 
+<dialog id="deliverDialog" style="background:#1c1f26;color:#e9ebf0;border:1px solid #444;border-radius:12px;padding:20px;max-width:min(470px,90vw);width:100%">
+<h2 style="margin-top:0">Exporter le projet</h2>
+<div class="row"><label for="deliverMode">Type de sortie</label><select id="deliverMode"><option value="video">Vidéo et audio</option><option value="silent">Vidéo sans audio</option><option value="audio">Audio uniquement</option><option value="wav">WAV PCM 16 bits</option></select></div>
+<div class="row" id="deliverCodecRow"><label for="deliverCodec">Format disponible</label><select id="deliverCodec"></select></div>
+<div id="deliverVideo"><div class="row"><label for="deliverSize">Résolution</label><select id="deliverSize"><option value="native">Originale du projet</option><option value="360">360p (petit fichier)</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p / mise à l'échelle</option></select></div><div class="row"><label for="deliverFps">Images/s (cible)</label><select id="deliverFps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></div><div class="row"><label for="deliverRate">Débit vidéo cible</label><select id="deliverRate"><option value="2">2 Mbit/s</option><option value="5">5 Mbit/s</option><option value="8" selected>8 Mbit/s</option><option value="16">16 Mbit/s</option><option value="32">32 Mbit/s</option><option value="50">50 Mbit/s</option></select></div></div>
+<div class="row" id="deliverAudio"><label for="deliverAudioRate">Débit audio cible</label><select id="deliverAudioRate"><option value="96">96 kbit/s</option><option value="128">128 kbit/s</option><option value="192" selected>192 kbit/s</option><option value="256">256 kbit/s</option><option value="320">320 kbit/s</option></select></div>
+<div class="row" id="deliverWav" hidden><label for="deliverSample">Fréquence WAV</label><select id="deliverSample"><option>44100</option><option selected>48000</option></select></div>
+<div class="row"><label for="deliverName">Nom du fichier</label><input id="deliverName" type="text" value="clipix"></div>
+<p class="hint" id="deliverInfo" role="status"></p><button id="deliverGo" class="primary">Lancer l'export</button> <button id="deliverClose">Fermer</button>
+</dialog>
 <dialog id="testDialog" style="background:#1c1f26;color:#e9ebf0;border:1px solid #444;border-radius:12px;padding:20px;max-width:min(440px,90vw);width:100%">
   <h2 style="margin-top:0">Clipix — mode test</h2>
   <p>Vérifiez les capacités du navigateur et chargez un exemple local sans importer de fichiers.</p>
@@ -803,6 +813,7 @@ function tick(now){
     updatePH();
   }
   draw();
+  if(exporting?.copyFrame)exporting.copyFrame();
   updateScope(now);updateMeter(now);
   requestAnimationFrame(tick);
 }
@@ -1144,32 +1155,77 @@ function pickMime(){
   const c = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
   return c.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
 }
-function exportVideo(){
-  const dur = totalDur(); if (!dur) return toast("La timeline est vide");
-  if (!window.MediaRecorder) return toast("Votre navigateur ne permet pas l'export");
-  wireAudio(); pause(); sel = null; renderAll();
-  const mime = pickMime();
-  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...recDest.stream.getAudioTracks()]);
-  const rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:8e6 });
-  const chunks = []; let cancelled = false;
-  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  rec.onstop = () => {
-    $("#modal").style.display = "none"; exporting = null; clearInterval(iv);
-    if (cancelled) return toast("Export annulé");
-    const blob = new Blob(chunks, { type: mime.split(";")[0] || "video/webm" });
-    const name = "clipix-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + (mime.includes("mp4") ? ".mp4" : ".webm");
-    if (window.AndroidBridge) return saveAndroid(blob, name);
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = name; a.click(); toast("Vidéo exportée ✔");
-  };
-  $("#modal").style.display = "flex"; $("#mbar").style.width = "0";
-  $("#mtxt").textContent = `Format : ${mime.includes("mp4") ? "MP4" : "WebM"} • ${cv.width}×${cv.height}. La vidéo est lue une fois en temps réel. Ne changez pas d'onglet.`;
-  const iv = setInterval(() => $("#mbar").style.width = (T / dur * 100) + "%", 200);
-  exporting = { finish(){ setTimeout(() => rec.state !== "inactive" && rec.stop(), 150); } };
-  $("#mcancel").onclick = () => { cancelled = true; pause(); rec.stop(); };
-  seek(0);
-  // petit délai pour laisser les vidéos se positionner avant d'enregistrer
-  setTimeout(() => { rec.start(250); play(); }, 400);
+const deliverDialog=document.getElementById("deliverDialog");
+const deliverFormats={
+ video:[["","Automatique (recommandé)"],["video/mp4;codecs=avc1,mp4a.40.2","MP4 H.264 / AAC"],["video/mp4","MP4"],["video/webm;codecs=vp9,opus","WebM VP9 / Opus"],["video/webm;codecs=vp8,opus","WebM VP8 / Opus"],["video/webm","WebM"]],
+ silent:[["","Automatique"],["video/mp4;codecs=avc1","MP4 H.264"],["video/mp4","MP4"],["video/webm;codecs=vp9","WebM VP9"],["video/webm;codecs=vp8","WebM VP8"],["video/webm","WebM"]],
+ audio:[["audio/mp4;codecs=mp4a.40.2","M4A / AAC"],["audio/mp4","M4A"],["audio/webm;codecs=opus","WebM / Opus"],["audio/ogg;codecs=opus","OGG / Opus"],["audio/webm","WebM audio"]]
+};
+function deliverOptions(mode){return (deliverFormats[mode]||[]).filter(([mime])=>window.MediaRecorder&&(!mime||MediaRecorder.isTypeSupported(mime)));}
+function deliverDimensions(size,W=cv.width,H=cv.height){if(size==="native")return [W,H];const n=Number(size),scale=n/Math.min(W,H);return [Math.max(2,Math.round(W*scale/2)*2),Math.max(2,Math.round(H*scale/2)*2)];}
+function deliverRefresh(){
+ const mode=$("#deliverMode").value,codec=$("#deliverCodec"),prev=codec.value;codec.innerHTML=deliverOptions(mode).map(([v,n])=>'<option value="'+esc(v)+'">'+esc(n)+'</option>').join("");if([...codec.options].some(o=>o.value===prev))codec.value=prev;
+ const video=mode==="video"||mode==="silent";$("#deliverVideo").hidden=!video;$("#deliverCodecRow").hidden=mode==="wav";$("#deliverAudio").hidden=mode==="silent"||mode==="wav";$("#deliverWav").hidden=mode!=="wav";
+ const dims=deliverDimensions($("#deliverSize").value),fps=$("#deliverFps").value;
+ $("#deliverInfo").textContent=mode==="wav"?"WAV stéréo PCM 16 bits. Décodage local des sources, rendu hors ligne, limite de 15 minutes. Certaines pistes de vidéos ne sont pas décodables en WAV par le navigateur.":video?dims.join(" × ")+" · "+fps+" i/s cible. Export temps réel. Les dimensions supérieures au projet sont mises à l’échelle. Le navigateur choisit le débit effectif.":"Export audio du mix en temps réel.";
+ $("#deliverGo").disabled=mode!=="wav"&&!codec.options.length;
+}
+$("#deliverMode").onchange=deliverRefresh;$("#deliverSize").onchange=deliverRefresh;$("#deliverFps").onchange=deliverRefresh;$("#deliverClose").onclick=()=>deliverDialog.close();
+function exportVideo(){if(exporting)return;if(!totalDur())return toast("La timeline est vide");pause();deliverRefresh();deliverDialog.showModal();}
+function outputName(){return ($("#deliverName").value.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").slice(0,90)||"clipix")+"-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");}
+function saveOutput(blob,name){if(window.AndroidBridge)return saveAndroid(blob,name);const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);toast("Export terminé");}
+$("#deliverGo").onclick=()=>{
+ const mode=$("#deliverMode").value,options={mode,mime:$("#deliverCodec").value,size:$("#deliverSize").value,fps:+$("#deliverFps").value,videoRate:+$("#deliverRate").value*1e6,audioRate:+$("#deliverAudioRate").value*1000,sampleRate:+$("#deliverSample").value,name:outputName()};
+ deliverDialog.close();if(mode==="wav")exportWav(options);else recordDelivery(options);
+};
+function recordDelivery(o){
+ const dur=totalDur();if(!dur||exporting)return;const video=o.mode!=="audio",audio=o.mode!=="silent";
+ let rec,stream,canvasStream,renderSurface,timer,progress,finishing=false,cancelled=false,done=false;
+ function cleanup(){if(done)return;done=true;clearTimeout(timer);clearInterval(progress);if(canvasStream)canvasStream.getTracks().forEach(t=>t.stop());exporting=null;$("#modal").style.display="none";pause();}
+ try{
+  wireAudio();pause();sel=null;renderAll();
+  const dims=deliverDimensions(o.size);
+  if(video){if(typeof cv.captureStream!=="function")throw Error("Capture Canvas indisponible");renderSurface=cv;
+   if(dims[0]!==cv.width||dims[1]!==cv.height){renderSurface=document.createElement("canvas");renderSurface.width=dims[0];renderSurface.height=dims[1];}
+   canvasStream=renderSurface.captureStream(o.fps);
+  }
+  stream=new MediaStream([...(video?canvasStream.getVideoTracks():[]),...(audio?recDest.stream.getAudioTracks():[])]);
+  let mime=o.mime;if(!mime&&o.mode==="video")mime=pickMime();if(!mime&&o.mode==="silent")mime=deliverOptions("silent").find(([v])=>v)?.[0]||"";
+  const config={};if(mime)config.mimeType=mime;if(video)config.videoBitsPerSecond=o.videoRate;if(audio)config.audioBitsPerSecond=o.audioRate;
+  rec=new MediaRecorder(stream,config);const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onerror=e=>{cancelled=true;try{if(rec.state!=="inactive")rec.stop();}catch(_){}cleanup();toast("Erreur d’encodage : "+(e.error?.message||"MediaRecorder"));};
+  rec.onstop=()=>{cleanup();if(cancelled)return;const type=(rec.mimeType||mime||(video?"video/webm":"audio/webm")).split(";")[0];const ext=type.includes("mp4")?(video?".mp4":".m4a"):type.includes("ogg")?".ogg":".webm";if(!chunks.length)return toast("L’enregistrement est vide");saveOutput(new Blob(chunks,{type}),o.name+ext);};
+  function copyFrame(){if(video&&renderSurface!==cv)renderSurface.getContext("2d").drawImage(cv,0,0,renderSurface.width,renderSurface.height);}
+  exporting={copyFrame,finish(){if(finishing||cancelled)return;finishing=true;timer=setTimeout(()=>{if(rec.state!=="inactive")rec.stop();},150);}};
+  $("#modal").style.display="flex";$("#mbar").style.width="0";$("#mtxt").textContent=(video?dims.join(" × ")+" · "+o.fps+" i/s":"Audio uniquement")+" — export temps réel, gardez cet onglet ouvert.";
+  progress=setInterval(()=>$("#mbar").style.width=clamp(T/dur*100,0,100)+"%",200);
+  $("#mcancel").onclick=()=>{cancelled=true;clearTimeout(timer);if(rec.state!=="inactive")rec.stop();cleanup();toast("Export annulé");};
+  seek(0);draw();copyFrame();timer=setTimeout(()=>{if(cancelled||done)return;try{rec.start(250);play();}catch(e){cancelled=true;cleanup();toast(e.message);}},400);
+ }catch(e){cleanup();toast("Export impossible : "+e.message);}
+}
+function pcmWav(buffer){
+ const channels=buffer.numberOfChannels,n=buffer.length,sr=buffer.sampleRate,bytes=n*channels*2,raw=new ArrayBuffer(44+bytes),v=new DataView(raw),str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+ str(0,"RIFF");v.setUint32(4,36+bytes,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,sr,true);v.setUint32(28,sr*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,bytes,true);
+ const data=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));for(let i=0;i<n;i++)for(let ch=0;ch<channels;ch++){const x=clamp(data[ch][i],-1,1);v.setInt16(44+2*(i*channels+ch),Math.round(x<0?x*32768:x*32767),true);}return new Blob([raw],{type:"audio/wav"});
+}
+async function exportWav(o){
+ const dur=totalDur();if(dur>900)return toast("WAV : durée maximale de 15 minutes");if(!window.OfflineAudioContext)return toast("Rendu audio hors ligne indisponible");
+ pause();let cancelled=false;const job={finish(){}};exporting=job;$("#modal").style.display="flex";$("#mbar").style.width="0";$("#mtxt").textContent="Décodage des pistes audio…";$("#mcancel").onclick=()=>{cancelled=true;$("#mtxt").textContent="Annulation demandée…";};
+ try{
+  const snapshot=JSON.parse(JSON.stringify(S)),L=layout(),items=[...snapshot.clips.filter(c=>media[c.media]?.type==="video"&&!c.mute).map(c=>({...c,at:L.starts.get(c.id),video:true})),...snapshot.audios.filter(a=>!a.mute)];
+  const offline=new OfflineAudioContext(2,Math.ceil(dur*o.sampleRate),o.sampleRate),decoded=new Map();
+  for(let i=0;i<items.length;i++){
+   if(cancelled)return;const a=items[i],m=media[a.media];if(!decoded.has(a.media)){try{const raw=await fetch(m.url).then(r=>r.arrayBuffer());decoded.set(a.media,await offline.decodeAudioData(raw));}catch(e){throw Error("Impossible de décoder "+m.name+" ; utilisez Audio uniquement en temps réel.");}}
+   const buf=decoded.get(a.media),source=offline.createBufferSource();source.buffer=buf;const speed=a.video?a.speed:1;source.playbackRate.value=speed;
+   const chain=makeAudioChain(offline,source,offline.destination);applyMix(chain,a);const v=a.volume??1,offset=Math.max(0,a.in),length=Math.min(a.out-a.in,buf.duration-offset);if(length<=0)continue;
+   const at=a.at,end=at+length/speed,span=end-at;
+   const fadeIn=Math.min(span/2,a.video&&a.trans==="cross"?XD:(a.fadeIn||0)),fadeOut=Math.min(span/2,a.fadeOut||0);
+   chain.gain.gain.setValueAtTime(fadeIn?0:v,at);if(fadeIn)chain.gain.gain.linearRampToValueAtTime(v,at+fadeIn);if(fadeOut){chain.gain.gain.setValueAtTime(v,end-fadeOut);chain.gain.gain.linearRampToValueAtTime(0,end);}
+   source.start(at,offset,length);$("#mbar").style.width=(40*(i+1)/Math.max(1,items.length))+"%";
+  }
+  if(cancelled)return;$("#mtxt").textContent="Rendu du mix WAV…";$("#mbar").style.width="60%";const rendered=await offline.startRendering();if(cancelled)return;$("#mtxt").textContent="Encodage PCM…";const blob=pcmWav(rendered);if(!cancelled)saveOutput(blob,o.name+".wav");
+ }catch(e){if(!cancelled)toast("WAV : "+e.message);}finally{if(exporting===job)exporting=null;$("#modal").style.display="none";if(cancelled)toast("Export annulé");}
 }
 
 /* Android : le fichier est transmis par morceaux à l'appli, qui l'enregistre dans Films/Clipix */
@@ -1203,7 +1259,7 @@ $("#bgcol").onchange = e => { commit(); S.bg = e.target.value; };
 $("#zoom").oninput = e => { pps = +e.target.value; renderTimeline(); };
 $("#scroll").addEventListener("wheel", e => { if (e.ctrlKey){ e.preventDefault(); pps = clamp(pps * (e.deltaY < 0 ? 1.15 : .87), 10, 300); $("#zoom").value = pps; renderTimeline(); } }, { passive:false });
 document.addEventListener("keydown", e => {
-  if (e.target.matches("input,textarea,select") || document.querySelector("dialog[open]")) return;
+  if (exporting || e.target.matches("input,textarea,select") || document.querySelector("dialog[open]")) return;
   const k = e.key.toLowerCase();
   if (k === " "){ e.preventDefault(); playing ? pause() : play(); }
   else if (k === "s" && !e.ctrlKey) splitAt();
