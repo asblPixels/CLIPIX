@@ -347,7 +347,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", "
    - S       : projet (clips, textes, audios) → sérialisable pour annuler/rétablir
    ========================================================= */
 const media = {};             // id → {id,type,name,url,duration,thumb,w,h}
-let S = { ratio:"9:16", bg:"#000000", clips:[], texts:[], audios:[] };
+let S = { ratio:"9:16", bg:"#000000", clips:[], overlays:[], texts:[], audios:[] };
 let sel = null;               // {kind:"v"|"t"|"a", id}
 let T = 0;                    // temps courant (s)
 let playing = false;
@@ -398,7 +398,7 @@ let past = [], future = [];
 function commit(){ past.push(JSON.stringify(S)); if (past.length > 100) past.shift(); future = []; }
 function undo(){ if (!past.length) return; future.push(JSON.stringify(S)); S = JSON.parse(past.pop()); afterLoad(); }
 function redo(){ if (!future.length) return; past.push(JSON.stringify(S)); S = JSON.parse(future.pop()); afterLoad(); }
-function afterLoad(){ $("#ratio").value = S.ratio; $("#bgcol").value = S.bg; resize(); if (sel && !findSel()) sel = null; syncEls(); renderAll(); }
+function afterLoad(){ S.overlays ||= []; $("#ratio").value = S.ratio; $("#bgcol").value = S.bg; resize(); if (sel && !findSel()) sel = null; syncEls(); renderAll(); }
 
 /* ---------- Durées et position ---------- */
 const clipDur = c => (c.out - c.in) / c.speed;
@@ -409,6 +409,7 @@ function layout(){            // début de chaque clip dans la piste principale
 }
 function totalDur(){
   let d = layout().end;
+  for (const x of S.overlays||[]) d=Math.max(d,x.at+clipDur(x));
   for (const x of S.texts) d = Math.max(d, x.start + x.dur);
   for (const a of S.audios) d = Math.max(d, a.at + (a.out - a.in));
   return d;
@@ -423,7 +424,7 @@ function clipAt(t){
 }
 function findSel(){
   if (!sel) return null;
-  const list = sel.kind === "v" ? S.clips : sel.kind === "t" ? S.texts : S.audios;
+  const list = sel.kind === "v" ? S.clips : sel.kind==="o"?S.overlays : sel.kind === "t" ? S.texts : S.audios;
   return list.find(x => x.id === sel.id) || null;
 }
 
@@ -542,11 +543,11 @@ function getEl(item, kind){
 function wireAudio(){         // branche Web Audio sur les éléments créés avant le 1er clic
   audioCtx();
   for (const id in els){ const e = els[id]; if (e.img || e.gain) continue;
-    connectMedia(e);const item=[...S.clips,...S.audios].find(x=>x.id===id);if(item)applyMix(e.chain,item); }
+    connectMedia(e);const item=[...S.clips,...S.overlays,...S.audios].find(x=>x.id===id);if(item)applyMix(e.chain,item); }
 }
 function syncEls(){           // crée les éléments manquants, supprime ceux qui ne servent plus
   const live = new Set();
-  for (const c of S.clips){ getEl(c); live.add(c.id); }
+  for (const c of [...S.clips,...S.overlays]){ getEl(c); live.add(c.id); }
   for (const a of S.audios){ getEl(a,"audio"); live.add(a.id); }
   for (const id in els) if (!live.has(id)){ if (!els[id].img) {els[id].el.pause();disconnectMedia(els[id]);} delete els[id]; }
 }
@@ -568,6 +569,7 @@ function driveMedia(force){
     if (playing && e.el.paused) e.el.play().catch(()=>{});
     if (!playing && !e.el.paused) e.el.pause();
   }
+  for(const c of S.overlays){const e=els[c.id];if(!e||e.img)continue;const d=clipDur(c),rel=T-c.at;if(rel<0||rel>=d){e.el.pause();continue;}const local=c.in+rel*c.speed;e.el.playbackRate=c.speed;if(e.gain){applyMix(e.chain,c);e.gain.gain.value=c.mute?0:c.volume;}if(force||Math.abs(e.el.currentTime-local)>.25)e.el.currentTime=local;if(playing&&e.el.paused)e.el.play().catch(()=>{});if(!playing)e.el.pause();}
   for (const a of S.audios){
     const e = els[a.id]; if (!e) continue;
     const d = a.out - a.in, rel = T - a.at;
@@ -727,17 +729,19 @@ function renderGrade(B){
 }
 const scopeSource=document.createElement("canvas");scopeSource.width=96;scopeSource.height=54;const scopeCtx=scopeSource.getContext("2d",{willReadFrequently:true});let lastScope=0;
 function updateScope(now){const target=document.getElementById("scope");if(!target||now-lastScope<300||exporting)return;lastScope=now;scopeCtx.drawImage(cv,0,0,96,54);const d=scopeCtx.getImageData(0,0,96,54).data,bins=[new Uint32Array(64),new Uint32Array(64),new Uint32Array(64)];for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)bins[k][d[i+k]>>2]++;const g=target.getContext("2d"),W=target.width,H=target.height;g.clearRect(0,0,W,H);const max=Math.max(1,...bins.flatMap(x=>Array.from(x)));["#ff6464","#70df91","#76aaff"].forEach((col,k)=>{g.strokeStyle=col;g.beginPath();for(let i=0;i<64;i++){const x=i*W/63,y=H-2-bins[k][i]*(H-5)/max;i?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();});}
+function applyChroma(c,g,W,H){const v=c.keyColor||"#00ff00",kr=parseInt(v.slice(1,3),16)/255,kg=parseInt(v.slice(3,5),16)/255,kb=parseInt(v.slice(5,7),16)/255;const im=g.getImageData(0,0,W,H),d=im.data,tol=c.keyTolerance??.35,soft=Math.max(.01,c.keySoftness??.12);const lum=(kr+kg+kb)/3,kx=kr-lum,ky=kg-lum,kz=kb-lum;for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const r=d[i]/255,gg=d[i+1]/255,b=d[i+2]/255,l=(r+gg+b)/3;const distance=Math.hypot(r-l-kx,gg-l-ky,b-l-kz);const a=clamp((distance-tol)/soft,0,1);d[i+3]*=a;if(a<1&&kg>kr&&kg>kb)d[i+1]=Math.min(d[i+1],Math.max(d[i],d[i+2])+255*a*.15);}g.putImageData(im,0,0);}
 function drawClip(c,s,d,alpha=1,offX=0,scale=1){
-  if(compareBefore&&!exporting)return drawClipBase({...c,f:FILTERS.Aucun},s,d,alpha,offX,scale);
+  if(compareBefore&&!exporting&&!c.keyEnabled)return drawClipBase({...c,f:FILTERS.Aucun},s,d,alpha,offX,scale);
   const active=(c.fx||[]).filter(e=>e.on&&e.amount>0&&Object.hasOwn(FX_MODULES,e.id));
-  if(!active.length&&!gradeActive(c))return drawClipBase(c,s,d,alpha,offX,scale);
+  if(!active.length&&!gradeActive(c)&&!c.keyEnabled)return drawClipBase(c,s,d,alpha,offX,scale);
   const el=els[c.id], m=media[c.media];if(!el||!m||(!el.img&&(!el.el.videoWidth||el.el.readyState<2)))return;
   const W=cv.width,H=cv.height;
   if(fxCanvas.width!==W||fxCanvas.height!==H){fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;}
   fxCtx.setTransform(1,0,0,1,0,0);fxCtx.clearRect(0,0,W,H);
   drawClipBase(c,s,d,1,offX,scale,fxCtx);
-  if(gradeActive(c))applyGrade(c,fxCtx,W,H);
-  for(const e of active){fxCtx.save();try{FX_MODULES[e.id].run(fxCtx,W,H,Math.max(0,T-s),e.amount/100);}finally{fxCtx.restore();}}
+  if(c.keyEnabled)applyChroma(c,fxCtx,W,H);
+  if(gradeActive(c)&&(!compareBefore||exporting))applyGrade(c,fxCtx,W,H);
+  for(const e of (compareBefore&&!exporting?[]:active)){fxCtx.save();try{FX_MODULES[e.id].run(fxCtx,W,H,Math.max(0,T-s),e.amount/100);}finally{fxCtx.restore();}}
   ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(fxCanvas,0,0);ctx.restore();
 }
 const FX_PRESETS=Object.freeze({
@@ -758,8 +762,8 @@ const FX_PRESETS=Object.freeze({
 });
 
 let fxQuery="";
-function fxSelection(){return sel?.kind==="v"?findSel():null;}
-function fxChanged(c){renderAll();const start=layout().starts.get(c.id);if(!playing&&(T<start||T>=start+clipDur(c)))seek(start);draw();}
+function fxSelection(){return ["v","o"].includes(sel?.kind)?findSel():null;}
+function fxChanged(c){renderAll();const start=S.overlays.includes(c)?c.at:layout().starts.get(c.id);if(!playing&&(T<start||T>=start+clipDur(c)))seek(start);draw();}
 function fxPresetData(c){return {schema:"clipix.fx/1",filter:c.filter,adjustments:{...c.f},effects:(c.fx||[]).map(e=>({id:e.id,amount:e.amount,on:e.on}))};}
 function validateFxPreset(p){
   if(!p||p.schema!=="clipix.fx/1"||!Array.isArray(p.effects)||p.effects.length>24)throw Error("Format de preset invalide");
@@ -826,6 +830,7 @@ function draw(){
     }
     if(alpha>0)drawClip(c, s, d, alpha, off, sc);
   }
+  for(const c of S.overlays)if(T>=c.at&&T<c.at+clipDur(c))drawClip(c,c.at,clipDur(c),c.opacity??1);
   for (const x of S.texts) if (T >= x.start && T < x.start + x.dur) drawText(x);
   if (!playing && sel && sel.kind === "t"){ const x = findSel(); if (x && T >= x.start && T < x.start + x.dur && x._box){
     ctx.save(); ctx.strokeStyle = "#ffb020"; ctx.setLineDash([10,6]); ctx.lineWidth = 3; const b = x._box; ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.restore(); } }
