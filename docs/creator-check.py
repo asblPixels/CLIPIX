@@ -94,6 +94,28 @@ with sync_playwright() as p:
     page.wait_for_function('!projectBusy && S.overlays.length===1',timeout=60000)
     page.locator("#modal").wait_for(state="hidden",timeout=60000)
     assert page.evaluate("S.overlays.length===1 && S.overlays[0].keyEnabled && Object.keys(media).length===4")
+    # Guidance and keyframe animation.
+    tab("guide")
+    assert page.locator(".guideStep").count()==5
+    capture("15-guide.png")
+    page.locator("#safeBtn").click()
+    assert page.locator("#safeFrame").is_visible()
+    page.locator("#safeBtn").click()
+    assert not page.locator("#safeFrame").is_visible()
+    select_clip()
+    page.locator("#advancedBtn").click()
+    page.locator("#keyTime").fill("0")
+    page.locator("#keyZoom").fill("1")
+    page.locator("#keyAdd").click()
+    page.locator("#keyTime").fill("2")
+    page.locator("#keyZoom").fill("1.6")
+    page.locator("#keyEase").select_option("linear")
+    page.locator("#keyAdd").click()
+    assert page.evaluate("Math.abs(sampleKeyframes(findSel(),1).zoom-1.3)<.001")
+    assert page.locator("#trV .keyMarker").count()==2
+    capture("16-keyframes.png")
+    page.evaluate("""async () => {const a=await projectArchive();const p=await readProject(a);if(p.state.clips[0].keys.length!==2)throw Error("Lost keyframes");for(const m of p.bank.values())URL.revokeObjectURL(m.url);}""")
+    page.locator("#advancedBtn").click()
     # Social creator tools: catalog, actual transition rendering, masks, subtitles and waveforms.
     assert page.locator(".brandMark svg").count()==1
     page.wait_for_function("Object.values(media).some(m=>m.type==='audio'&&m.peaks?.length)",timeout=30000)
@@ -171,7 +193,9 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":1000,"height":760})
     page.evaluate("""() => {S.overlays=[];S.texts=[];S.audios=[];S.clips=S.clips.slice(0,1);const c=S.clips[0];c.out=Math.min(c.out,c.in+1);c.fx=[];delete c.grade;c.trans="none";S.ratio="16:9";syncEls();afterLoad();seek(0);}""")
     page.locator("#exportBtn").click()
+    page.locator("#deliverMode").select_option("video")
     page.locator("#deliverSize").select_option("360")
+    assert "Taille indicative" in page.locator("#deliverCheck").inner_text()
     page.locator("#deliverFps").select_option("24")
     with page.expect_download(timeout=60000) as video:
         page.locator("#deliverGo").click()
@@ -183,7 +207,11 @@ with sync_playwright() as p:
     assert page.locator("[data-social]").count()==4
     capture("14-share.png")
     page.locator("#shareClose").click()
-    assert page.evaluate("shareFile===null")
+    page.wait_for_function("shareFile===null")
+    tab("audio")
+    page.locator("#voiceOpen").click()
+    assert page.locator("#voiceDialog").is_visible()
+    page.locator("#voiceCancel").click()
     if errors: raise RuntimeError("JS page errors: "+" | ".join(errors[:10]))
     browser.close()
     print("Creator Studio UI, filter/FX/grade/audio and WAV browser checks passed.")
