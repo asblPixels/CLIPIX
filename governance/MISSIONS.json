@@ -57,7 +57,7 @@
       "acceptance": "Tester permission, refus, annulation et enregistrement; garantir arrêt du micro et insertion correcte. Étudier réduction de bruit et normalisation, sans envoi externe.",
       "status": "A_REVOIR",
       "url": "https://github.com/asblPixels/CLIPIX/issues/13",
-      "note": "Dialogue voix off testé, mais pas de prise micro réelle ni de validation sur Android."
+      "note": "Ajout d'analyse RMS/crête, normalisation de crête source et détection/suppression de silences sans décaler les autres pistes. Nouvelle recette en cours. Voix off réelle toujours à vérifier."
     },
     {
       "id": "CLX-005",
@@ -87,8 +87,12 @@
       "title": "Récupération locale du montage",
       "scope": "IndexedDB et tests de restauration",
       "acceptance": "Récupérer après rechargement, effacer la copie, éviter le remplacement silencieux, préserver export et mobile.",
-      "status": "A_REVOIR",
-      "url": "https://github.com/asblPixels/CLIPIX/issues/16"
+      "status": "VALIDEE",
+      "url": "https://github.com/asblPixels/CLIPIX/issues/16",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49651475113"
+      ],
+      "note": "Récupération opt-in, rechargement, restauration et effacement vérifiés avec régression Chromium complète."
     }
   ]
 }
