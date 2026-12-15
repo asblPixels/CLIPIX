@@ -160,6 +160,8 @@ textarea,input[type=text]{-webkit-user-select:text;user-select:text}
 .fxActions button{font-size:11px}
 #fxSearch{margin:5px 0}
 @media(max-width:820px){#tabs{overflow-x:auto;overflow-y:hidden}.fxGrid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}}
+[hidden]{display:none!important}
+#deliverDialog{max-height:90vh;overflow:auto}#deliverDialog .row{margin-bottom:8px}#deliverDialog label{display:block;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -355,6 +357,7 @@ function findSel(){
    3. IMPORT DES MÉDIAS (tout reste en local : URL blob)
    ========================================================= */
 async function importFiles(files){
+  if(exporting)return toast("Export en cours");
   files = [...files];            // copie : la FileList est vidée ensuite
   for (const f of files){
     const type = f.type.startsWith("video") ? "video" : f.type.startsWith("image") ? "image" : f.type.startsWith("audio") ? "audio" : null;
@@ -440,8 +443,8 @@ function renderMixer(B){
  B.querySelector("#mixReset").onclick=()=>{if(exporting)return;commit();delete c.mix;applyMix(els[c.id]?.chain,c);renderAll();};
  B.querySelector("#mixAll").onclick=()=>{if(exporting||!confirm("Copier ce traitement aux clips audio et vidéo ?"))return;commit();for(const x of [...S.audios,...S.clips.filter(x=>media[x.media]?.type==="video")]){x.mix={...MIX_DEFAULT,...c.mix};applyMix(els[x.id]?.chain,x);}renderAll();};
 }
-let lastMeter=0;
-function updateMeter(now){const el=document.getElementById("audioMeter");if(!el||now-lastMeter<80)return;lastMeter=now;let peak=0;if(masterMeter&&playing){const a=new Float32Array(masterMeter.fftSize);masterMeter.getFloatTimeDomainData(a);for(const n of a)peak=Math.max(peak,Math.abs(n));}const db=Math.max(-60,20*Math.log10(Math.max(peak,.001))),g=el.getContext("2d");g.clearRect(0,0,240,44);g.fillStyle="#262c36";g.fillRect(8,8,224,13);g.fillStyle=db>=-1?"#ff5151":db>=-6?"#ffc04c":"#35c58c";g.fillRect(8,8,224*clamp((db+60)/60,0,1),13);g.fillStyle="#e9ebf0";g.font="11px sans-serif";g.fillText(db.toFixed(1)+" dBFS",8,35);g.fillText("-60 / 0",175,35);}
+let lastMeter=0;const meterSamples=new Float32Array(1024);
+function updateMeter(now){const el=document.getElementById("audioMeter");if(!el||now-lastMeter<80)return;lastMeter=now;let peak=0;if(masterMeter&&playing){const a=meterSamples;masterMeter.getFloatTimeDomainData(a);for(const n of a)peak=Math.max(peak,Math.abs(n));}const db=Math.max(-60,20*Math.log10(Math.max(peak,.001))),g=el.getContext("2d");g.clearRect(0,0,240,44);g.fillStyle="#262c36";g.fillRect(8,8,224,13);g.fillStyle=db>=-1?"#ff5151":db>=-6?"#ffc04c":"#35c58c";g.fillRect(8,8,224*clamp((db+60)/60,0,1),13);g.fillStyle="#e9ebf0";g.font="11px sans-serif";g.fillText(db.toFixed(1)+" dBFS",8,35);g.fillText("-60 / 0",175,35);}
 
 function audioCtx(){
   if (!AC){
@@ -1167,7 +1170,7 @@ function deliverRefresh(){
  const mode=$("#deliverMode").value,codec=$("#deliverCodec"),prev=codec.value;codec.innerHTML=deliverOptions(mode).map(([v,n])=>'<option value="'+esc(v)+'">'+esc(n)+'</option>').join("");if([...codec.options].some(o=>o.value===prev))codec.value=prev;
  const video=mode==="video"||mode==="silent";$("#deliverVideo").hidden=!video;$("#deliverCodecRow").hidden=mode==="wav";$("#deliverAudio").hidden=mode==="silent"||mode==="wav";$("#deliverWav").hidden=mode!=="wav";
  const dims=deliverDimensions($("#deliverSize").value),fps=$("#deliverFps").value;
- $("#deliverInfo").textContent=mode==="wav"?"WAV stéréo PCM 16 bits. Décodage local des sources, rendu hors ligne, limite de 15 minutes. Certaines pistes de vidéos ne sont pas décodables en WAV par le navigateur.":video?dims.join(" × ")+" · "+fps+" i/s cible. Export temps réel. Les dimensions supérieures au projet sont mises à l’échelle. Le navigateur choisit le débit effectif.":"Export audio du mix en temps réel.";
+ $("#deliverInfo").textContent=mode==="wav"?"WAV stéréo PCM 16 bits. Décodage local des sources, rendu hors ligne, limite de 15 minutes. Certaines pistes de vidéos ne sont pas décodables en WAV par le navigateur ; les clips accélérés changent aussi de hauteur dans ce mode.":video?dims.join(" × ")+" · "+fps+" i/s cible. Export temps réel. Les dimensions supérieures au projet sont mises à l’échelle. Le navigateur choisit le débit effectif.":"Export audio du mix en temps réel.";
  $("#deliverGo").disabled=mode!=="wav"&&!codec.options.length;
 }
 $("#deliverMode").onchange=deliverRefresh;$("#deliverSize").onchange=deliverRefresh;$("#deliverFps").onchange=deliverRefresh;$("#deliverClose").onclick=()=>deliverDialog.close();
