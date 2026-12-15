@@ -54,3 +54,13 @@ Syntaxe JavaScript vérifiée ; suite Chromium et captures réelles via GitHub A
 - Export : profils Reels/TikTok et YouTube, choix du fichier et légende. Le format du projet n'est pas modifié silencieusement. À la fin de l'export, téléchargement et menu de partage du système si le navigateur prend en charge le partage de fichiers. Sinon : ouvrir le réseau et importer le fichier enregistré. Android WebView peut ne pas prendre en charge le partage système ; le fichier est alors disponible pour import manuel dans le réseau. Aucun compte n'est connecté ; aucune publication automatique par API n'est revendiquée.
 - Correctif mobile : les tests Chromium antérieurs (run 49647777044) ont réussi sur six tailles d'écran et quatre formats vidéo. La suite actuelle ajoute le rendu des transitions, les pixels de masque, l'import/export SRT et un vrai export vidéo suivi du dialogue de partage.
 - Non inclus : transcription IA, détourage IA sans fond uni, bibliothèque propriétaire CapCut, synchronisation cloud, publication OAuth directe et parité complète CapCut. La nouvelle version web conserve l'identité Clipix et les médias locaux.
+
+## Guide, images clés et reprise de montage — évolution du 15 décembre 2026
+
+- Guide interactif : importer, construire, personnaliser, travailler le son, exporter. Les étapes facultatives ne bloquent pas le montage.
+- Repères de cadrage : zone centrale indicative dans le lecteur ; jamais intégrée à la vidéo exportée.
+- Contrôles avant export : dimensions, durée, taille estimée d'après les débits demandés ; avertissements sur l'agrandissement et les limites WAV.
+- Images clés multiples : zoom, rotation et positions X/Y ; interpolation douce, linéaire ou fixe. Les points sont stockés en temps source et conservés dans le fichier projet.
+- Voix off locale : autorisation du microphone, enregistrement et ajout du WAV au montage. Le dialogue a été testé, mais pas la prise micro réelle. Non disponible dans le pont Android existant.
+- Sauvegarde de secours : Projet → Activer la sauvegarde automatique. Une copie dans IndexedDB, limitée à 100 Mio de médias, créée après quelques secondes sans modification et lorsque le montage est à l'arrêt. En cas de fermeture, Reprendre le dernier montage ou Projet → Restaurer la copie. Ne pas activer sur un appareil partagé. Désactiver ne supprime pas la copie ; utiliser Effacer la copie. Le navigateur peut purger son stockage : conserver un fichier .clipix séparé.
+- Recette Chromium antérieure : [run 49650364680](https://github.com/asblPixels/CLIPIX/actions/runs/49650364680) et [run 49650673821](https://github.com/asblPixels/CLIPIX/actions/runs/49650673821) réussis. La nouvelle copie de secours fait l'objet d'un test supplémentaire en attente.
