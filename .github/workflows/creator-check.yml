@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
+      - name: Install media verification tools
+        run: sudo apt-get install -y ffmpeg
       - name: Motion export and GPU/CPU benchmark
         run: python docs/render-check.py
       - run: python docs/creator-check.py
