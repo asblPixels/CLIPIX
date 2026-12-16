@@ -1026,13 +1026,13 @@ function fxSelection(){return ["v","o"].includes(sel?.kind)?findSel():null;}
 function fxTarget(){let c=fxSelection();if(c)return c;const cur=clipAt(Math.min(T,Math.max(0,totalDur()-.001)));c=cur?.c||S.clips[0]||S.overlays[0];if(c)sel={kind:S.overlays.includes(c)?"o":"v",id:c.id};return c;}
 function focusFx(c){if(!c)return;const start=S.overlays.includes(c)?c.at:layout().starts.get(c.id),d=clipDur(c);if(T<start||T>=start+d){pause();seek(start+Math.min(d*.5,.35));}if(compareBefore){compareBefore=false;const b=$("#compareBtn");if(b){b.classList.remove("on");b.setAttribute("aria-pressed","false");}}invalidatePreview();}
 let visualDraft=null;
-function beginVisualDraft(){if(!visualDraft)visualDraft={before:JSON.stringify(S),tab};}
+function beginVisualDraft(owner="library"){if(!visualDraft)visualDraft={before:JSON.stringify(S),tab,owner};}
 function finishVisualDraft(apply,refresh=true){if(!visualDraft)return;const d=visualDraft;visualDraft=null;if(apply){if(d.before!==JSON.stringify(S)){past.push(d.before);if(past.length>100)past.shift();future=[];}}else{pause();S=JSON.parse(d.before);syncEls();for(const x of [...S.clips,...S.overlays,...S.audios])applyMix(els[x.id]?.chain,x);}if(refresh)renderAll();invalidatePreview();draw();}
 function renderVisualActions(){const B=$("#tabBody");if(!(["fx","filter","grade"].includes(tab)&&fxSelection()||tab==="mix"&&audioSelection()||tab==="trans"&&sel?.kind==="v"&&S.clips.indexOf(findSel())>0))return;const bar=document.createElement("div");bar.className="visualActions";bar.innerHTML='<button id="visualCancel">Annuler</button><button class="primary" id="visualApply">Appliquer</button>';B.append(bar);bar.querySelector("#visualCancel").onclick=()=>{finishVisualDraft(false);closeLibrary();};bar.querySelector("#visualApply").onclick=()=>{finishVisualDraft(true);closeLibrary();};}
 function visualCommit(){beginVisualDraft();}
 function fxChanged(c){focusFx(c);renderAll();draw();}
-document.addEventListener("pointerdown",e=>{if(visualDraft&&!e.target.closest("#tabBody,#stage,#ctrl,#previewMenu,#previewOptions")){finishVisualDraft(false,false);}},true);
-document.addEventListener("keydown",e=>{if(!visualDraft)return;if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();finishVisualDraft(false);closeLibrary();}else if(!e.target.closest("#tabBody")&&e.key!==" "){finishVisualDraft(false);}},true);
+document.addEventListener("pointerdown",e=>{if(visualDraft&&!e.target.closest("#tabBody,#props,#stage,#ctrl,#previewMenu,#previewOptions")){finishVisualDraft(false,false);}},true);
+document.addEventListener("keydown",e=>{if(!visualDraft)return;if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();finishVisualDraft(false);closeLibrary();closeProps();}else if(!e.target.closest("#tabBody,#props")&&e.key!==" "){finishVisualDraft(false);}},true);
 function addVisualFx(c,id){if(!c||exporting||projectBusy||!Object.hasOwn(FX_MODULES,id))return;const existing=(c.fx||[]).find(e=>e.id===id);if(!existing&&(c.fx||[]).length>=24)return toast("24 effets maximum par clip");visualCommit();if(existing){existing.on=true;if(!existing.amount)existing.amount=65;}else(c.fx||(c.fx=[])).push({id,amount:65,on:true});fxChanged(c);toast(FX_MODULES[id].label+" — aperçu");}
 function fxTargetLabel(c){return c?'<div class="fxTarget"><span>Appliqué à</span><strong>'+esc(media[c.media]?.name||"Clip")+'</strong><button id="fxChooseClip">Choisir</button></div>':'<p class="hint">Ajoutez une vidéo ou une image pour commencer.</p>';}
 function bindFxTarget(B,c){const b=B.querySelector("#fxChooseClip");if(!b)return;b.onclick=()=>{closeLibrary();toast("Touchez un clip dans la timeline, puis Effets.");};}
@@ -1541,7 +1541,7 @@ function slider(key, label, min, max, step, val, unit = ""){
 const isMobile = () => matchMedia("(max-width:820px), (max-width:1100px) and (max-height:500px)").matches;
 function closeLibrary(){finishVisualDraft(false);document.body.classList.remove("libraryOpen");renderTabs();}
 function openProps(){finishVisualDraft(false);if(findSel()){document.body.classList.remove("libraryOpen");document.body.classList.add("propsOpen");renderTabs();}}
-function closeProps(){document.body.classList.remove("propsOpen");}
+function closeProps(){if(visualDraft?.owner==="text")finishVisualDraft(false,false);document.body.classList.remove("propsOpen");}
 function renderProps(){
   const P = $("#props"), o = findSel();
   if (!o) closeProps();
@@ -1594,7 +1594,7 @@ function renderProps(){
   if(sel.kind==="a")P.insertAdjacentHTML("beforeend",trimControls(o,media[o.media]));
   P.querySelector("h3").insertAdjacentHTML("afterbegin", '<button class="mobOnly" id="closeProps" style="float:right;padding:2px 9px">✕</button>');
   $("#closeProps").onclick = closeProps;
-  bindProps(o);bindProEdits(o,P);
+  bindProps(o);bindProEdits(o,P);if(sel.kind==="t"){const bar=document.createElement("div");bar.className="visualActions";bar.innerHTML='<button id="textCancel">Annuler</button><button class="primary" id="textApply">Appliquer</button>';P.append(bar);bar.querySelector("#textCancel").onclick=()=>{finishVisualDraft(false);closeProps();};bar.querySelector("#textApply").onclick=()=>{finishVisualDraft(true);closeProps();};}
 }
 function trimControls(o,m){
  const max=m.type==="image"?Math.max(20,o.out):m.duration;
@@ -1616,7 +1616,7 @@ function bindProEdits(o,P){bindKeys(o,P);
 function bindProps(o){
   const P = $("#props");
   let snap = null;
-  const begin = () => { if (!snap) snap = JSON.stringify(S); };
+  const textMode=sel?.kind==="t";const begin = () => { if(textMode){beginVisualDraft("text");return;}if (!snap) snap = JSON.stringify(S); };const change=()=>{if(textMode)begin();else commit();};
   const end = () => { if (snap){ past.push(snap); future = []; snap = null; renderTimeline(); renderLib(); } };
   P.querySelectorAll("input[type=range]").forEach(r => {
     r.oninput = () => {
@@ -1630,16 +1630,16 @@ function bindProps(o){
     r.onchange = end;
   });
   P.querySelectorAll("[data-c]").forEach(c => c.onchange = () => {
-    commit(); const k = c.dataset.c;
+    change(); const k = c.dataset.c;
     if (k === "bgOn") o.bg = c.checked ? P.querySelector("[data-col=bg]").value + "bb" : ""; else o[k] = c.checked;
     renderTimeline(); seek(T);
   });
-  P.querySelectorAll("[data-s]").forEach(s => s.onchange = () => { commit(); o[s.dataset.s] = s.value; renderTimeline();invalidatePreview();draw(); });
+  P.querySelectorAll("[data-s]").forEach(s => s.onchange = () => { change(); o[s.dataset.s] = s.value; renderTimeline();invalidatePreview();draw(); });
   P.querySelectorAll("[data-col]").forEach(c => { c.oninput = () => { begin(); const k = c.dataset.col;
-    if (k === "bg"){ o.bg = c.value + "bb"; P.querySelector("[data-c=bgOn]").checked = true; } else { o[k] = c.value; if (k === "stroke" && !o.sw) o.sw = 4; } }; c.onchange = end; });
+    if (k === "bg"){ o.bg = c.value + "bb"; P.querySelector("[data-c=bgOn]").checked = true; } else { o[k] = c.value; if (k === "stroke" && !o.sw) o.sw = 4; } invalidatePreview();draw(); }; c.onchange = end; });
   const ta = P.querySelector("[data-t=text]"); if (ta){ ta.oninput = () => { begin(); o.text = ta.value; renderTimeline();invalidatePreview();draw(); }; ta.onchange = end; }
   if ($("#resetF")) $("#resetF").onclick = () => { commit(); o.filter = "Aucun"; o.f = { ...FILTERS["Aucun"] }; renderAll(); };
-  if ($("#center")) $("#center").onclick = () => { commit(); o.x = .5; o.y = .5; };
+  if ($("#center")) $("#center").onclick = () => { change(); o.x = .5; o.y = .5;invalidatePreview();draw(); };
   if ($("#fitAudio")) $("#fitAudio").onclick = () => { commit(); const m = media[o.media]; o.at = 0; o.out = Math.min(m.duration, o.in + layout().end); renderAll(); };
 }
 
