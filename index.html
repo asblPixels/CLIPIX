@@ -1804,7 +1804,7 @@ async function preciseAudio(mb,inputFor,dur,o,check){
  for(const a of items){check();const m=media[a.media];if(!decoded.has(a.media)){
    if(m.type==="video"){const input=await inputFor(a.media);if(!await input.getPrimaryAudioTrack()){decoded.set(a.media,null);continue;}}
    if(m.duration>900)throw Error("Source audio de plus de 15 minutes : "+m.name);
-   const raw=await fetch(m.url).then(r=>r.arrayBuffer());if(raw.byteLength>150*1024*1024)throw Error("Source audio trop volumineuse : "+m.name);
+   const blob=await fetch(m.url).then(r=>r.blob());if(blob.size>150*1024*1024)throw Error("Source audio trop volumineuse : "+m.name);check();const raw=await blob.arrayBuffer();
    let buf;try{buf=await ac.decodeAudioData(raw);}catch(_){throw Error("Audio non décodable : "+m.name+". Utilisez le mode compatible.");}
    decodedBytes+=buf.length*buf.numberOfChannels*4;if(decodedBytes>180*1024*1024)throw Error("Trop de données audio décodées pour ce moteur expérimental.");decoded.set(a.media,buf);
   }
@@ -1819,7 +1819,7 @@ async function exportPrecise(o){
  if(exporting||projectBusy)return;const mb=window.ClipixMedia,dur=totalDur(),fps=o.fps,dims=deliverDimensions(o.size),savedTime=T,savedSel=sel,hasAudio=o.mode==="video";
  if(!mb||!window.VideoEncoder||!window.VideoDecoder)return toast("Moteur précis indisponible ; utilisez le mode compatible.");
  if(!dur||dur>300||Math.max(...dims)>1920||dur*(o.videoRate+(hasAudio?o.audioRate:0))/8>180e6)return toast("Limites du rendu précis dépassées.");
- let cancelled=false,output=null,completed=false,encoded=0,frames=0;const inputs=new Map(),iterators=new Map(),started=performance.now(),job={step(){},finish(){}};
+ let cancelled=false,output=null,completed=false,encoded=0,frames=0;const inputs=new Map(),iterators=new Map(),remaining=new Map(),started=performance.now(),job={step(){},finish(){}};
  const check=()=>{if(cancelled)throw Error("Export annulé");};
  async function inputFor(id){if(!inputs.has(id)){const m=media[id],blob=await fetch(m.url).then(r=>r.blob());check();inputs.set(id,new mb.Input({formats:mb.ALL_FORMATS,source:new mb.BlobSource(blob)}));}return inputs.get(id);}
  pause();exporting=job;sel=null;renderAll();$("#modal").style.display="flex";$("#mbar").style.width="0";$("#mtxt").textContent="Préparation du rendu précis…";
@@ -1827,7 +1827,7 @@ async function exportPrecise(o){
  try{
   const mp4=o.mime==="video/mp4",audioCodec=mp4?"aac":"opus";const codec=await mb.getFirstEncodableVideoCodec(mp4?["avc"]:["vp8","vp9"],{width:dims[0],height:dims[1]});if(!codec)throw Error(mp4?"Encodeur H.264 indisponible ; choisissez WebM.":"Aucun encodeur WebM compatible");
   if(hasAudio&&!await mb.getFirstEncodableAudioCodec([audioCodec],{numberOfChannels:2,sampleRate:48000}))throw Error("Encodeur "+audioCodec+" indisponible ; choisissez un autre format.");
-  const plan=precisePlan(fps,dur);frames=plan.count;const renderDur=frames/fps;
+  const plan=precisePlan(fps,dur);for(const [id,entry] of plan.byClip)remaining.set(id,entry.times.length);frames=plan.count;const renderDur=frames/fps;
   if(plan.byClip.size>80)throw Error("Plus de 80 clips vidéo pour ce moteur expérimental");
   check();const mixed=hasAudio?await preciseAudio(mb,inputFor,renderDur,o,check):null;check();
   cv.width=dims[0];cv.height=dims[1];const surface=document.createElement("canvas");surface.width=dims[0];surface.height=dims[1];const g=surface.getContext("2d",{alpha:false});g.imageSmoothingQuality="high";
@@ -1840,7 +1840,7 @@ async function exportPrecise(o){
     for(const id of plan.list[i]){let it=iterators.get(id);if(!it){const entry=plan.byClip.get(id),input=await inputFor(entry.clip.media),track=await input.getPrimaryVideoTrack();if(!track||!await track.canDecode())throw Error("Vidéo non décodable : "+media[entry.clip.media].name);const first=await track.getFirstTimestamp();const sink=new mb.CanvasSink(track,{poolSize:1});it=sink.canvasesAtTimestamps(entry.times.map(t=>Math.max(first,t)));iterators.set(id,it);}
       const n=await it.next();check();if(n.done||!n.value)throw Error("Image source indisponible : "+id);offlineFrames.set(id,n.value.canvas);
     }
-    draw();g.drawImage(cv,0,0,surface.width,surface.height);await v.add(i/fps,1/fps);encoded++;
+    draw();g.drawImage(cv,0,0,surface.width,surface.height);await v.add(i/fps,1/fps);encoded++;offlineFrames.clear();for(const id of plan.list[i]){const left=remaining.get(id)-1;remaining.set(id,left);if(left===0){const it=iterators.get(id);iterators.delete(id);if(it?.return)await it.return();}}
     if(i%5===0||i===frames-1){$("#mbar").style.width=(15+80*encoded/frames)+"%";$("#mtxt").textContent="Rendu précis · "+encoded+" / "+frames+" images · "+fps+" i/s";await new Promise(r=>setTimeout(r,0));}
    }v.close();}
   const tasks=[videoTask(),audioTask()];try{await Promise.all(tasks);}catch(e){const wasCancelled=cancelled;cancelled=true;await output.cancel().catch(()=>{});await Promise.allSettled(tasks);cancelled=wasCancelled;throw e;}
@@ -1848,7 +1848,7 @@ async function exportPrecise(o){
   lastRenderReport={mode:"offline",fps,frames:encoded,missed:frames-encoded,duration:renderDur,renderWidth:dims[0],renderHeight:dims[1],nativeComposition:true,elapsedSeconds:(performance.now()-started)/1000,codec};completed=true;
   const blob=new Blob([bytes],{type:mp4?"video/mp4":"video/webm"});offlineFrames=null;await saveOutput(blob,o.name+(mp4?".mp4":".webm"),o.share);
  }catch(e){if(output&&!completed)await output.cancel().catch(()=>{});toast(cancelled?"Export annulé":"Rendu précis : "+e.message);}
- finally{offlineFrames=null;resize();for(const x of inputs.values())try{x.dispose();}catch(_){}if(exporting===job)exporting=null;$("#modal").style.display="none";sel=savedSel;seek(savedTime);renderAll();draw();}
+ finally{offlineFrames=null;resize();for(const it of iterators.values())try{await it.return?.();}catch(_){}iterators.clear();for(const x of inputs.values())try{x.dispose();}catch(_){}if(exporting===job)exporting=null;$("#modal").style.display="none";sel=savedSel;seek(savedTime);renderAll();draw();}
 }
 function pcmWav(buffer){
  const channels=buffer.numberOfChannels,n=buffer.length,sr=buffer.sampleRate,bytes=n*channels*2,raw=new ArrayBuffer(44+bytes),v=new DataView(raw),str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
