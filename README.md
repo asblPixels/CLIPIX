@@ -16,7 +16,7 @@ Android 8 minimum, WebView récent recommandé. APK de test signé avec une clé
 
 ## Interface
 
-L'aperçu et la timeline occupent l'espace principal. Les outils contextuels s'ouvrent à la demande. Les captures historiques ci-dessous illustrent le fonctionnement, mais ne représentent pas la dernière révision.
+L'aperçu et la timeline occupent l'espace principal. Les outils contextuels s'ouvrent à la demande. La galerie liée ci-dessous illustre une révision antérieure ; les captures de la nouvelle édition de titres sont en cours de recette.
 
 [Galerie réelle de la nouvelle interface — captures Chromium du 16 décembre](https://github.com/asblPixels/CLIPIX/actions/runs/49774865687/artifacts/16988110215) (archive issue d'une recette partielle, connexion GitHub éventuellement requise). [Dernières recettes et captures](https://github.com/asblPixels/CLIPIX/actions/workflows/creator-check.yml).
 
@@ -35,6 +35,13 @@ L'aperçu et la timeline occupent l'espace principal. Les outils contextuels s'o
 - Miniatures d'effets calculées par les moteurs réels ; intensité et cible visibles.
 - Aperçu temporaire et commandes communes Appliquer/Annuler pour effets, filtres et couleur. Recette de cette évolution en cours.
 - Deux moteurs de rendu : compatible temps réel optimisé et précis WebM image par image, avec bibliothèque Mediabunny libre embarquée dans la distribution autonome.
+
+- Titres modifiables depuis la timeline, déplacement, redimensionnement et rotation dans l’aperçu, guides magnétiques.
+- Typographie avancée : opacité, interligne, espacement selon support Canvas, dégradé et ombre portée.
+- Styles favoris locaux (20), copie/collage de mise en forme, animations de sortie et durées configurables.
+- Ces nouveautés sont disponibles sur la branche de développement, non encore validées sur Android.
+
+[Journal des modifications](CHANGELOG.md) · [Recette des titres](https://github.com/asblPixels/CLIPIX/actions/runs/49851956724).
 
 ## Performances vérifiées
 

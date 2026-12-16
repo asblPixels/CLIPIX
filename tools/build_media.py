@@ -15,7 +15,7 @@ if source.count(marker)!=1:
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     subprocess.run(["npm","install","--prefix",tmp,"--ignore-scripts","--no-audit","--no-fund","--no-package-lock","mediabunny@1.66.5","esbuild@0.25.12"],check=True)
-    (root/"entry.mjs").write_text("export {Input, ALL_FORMATS, BlobSource, CanvasSink, Output, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, Quality, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec} from 'mediabunny';",encoding="utf-8")
+    (root/"entry.mjs").write_text("export {Input, ALL_FORMATS, BlobSource, CanvasSink, Output, WebMOutputFormat, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, Quality, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec} from 'mediabunny';",encoding="utf-8")
     bundle=root/"media.js"
     subprocess.run([str(root/"node_modules"/".bin"/"esbuild"),str(root/"entry.mjs"),"--bundle","--minify","--format=iife","--global-name=ClipixMedia","--platform=browser","--target=es2021","--legal-comments=inline","--outfile="+str(bundle)],check=True)
     js=re.sub(r"</script",r"<\\/script",bundle.read_text(encoding="utf-8"),flags=re.IGNORECASE)
