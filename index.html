@@ -547,7 +547,7 @@ Object.assign(FILTERS,{
   "Pop social":{b:110,c:116,s:150,g:0,sp:0,hue:0,blur:0}
 });
 const TRANS = { none:"Aucune", fade:"Fondu noir", cross:"Fondu enchaîné", slide:"Glissement", zoom:"Zoom", wipe:"Balayage", iris:"Iris", white:"Fondu blanc", flash:"Flash", vertical:"Glissement vertical", split:"Ouverture centrale",slideLeft:"Glissement gauche",slideUp:"Glissement haut",slideDown:"Glissement bas",pushZoom:"Zoom avant",pullZoom:"Zoom arrière",spin:"Rotation",diagonal:"Balayage diagonal",diamond:"Losange",blinds:"Stores",blur:"Flou dynamique",glitchCut:"Glitch",lightSweep:"Éclair lumineux",circleOut:"Iris inversé",pixelCut:"Mosaïque",flip:"Retournement",filmBurn:"Brûlure film" };
-const ANIMS = { none:"Aucune", fade:"Fondu", pop:"Pop", up:"Monter", type:"Machine à écrire", slideIn:"Arrivée latérale", pulse:"Pulsation", flicker:"Scintillement" };
+const ANIMS = { none:"Aucune", fade:"Fondu", pop:"Pop", up:"Monter", type:"Machine à écrire", slideIn:"Arrivée latérale", pulse:"Pulsation", flicker:"Scintillement",credits:"Générique défilant" };
 const FONTS = ["Impact","Arial Black","Georgia","Verdana","Courier New","Comic Sans MS","Trebuchet MS"];
 const TEXT_PRESETS = [
   {label:"Titre", text:"MON TITRE", size:110, color:"#ffffff", font:"Impact", stroke:"#000000", sw:6, bg:"", anim:"pop"},
@@ -558,6 +558,7 @@ const TEXT_PRESETS = [
 ];
 
 TEXT_PRESETS.push(
+  {label:"Générique de fin",text:"RÉALISATION\n\nVotre nom\n\nREMERCIEMENTS\n\nMerci de votre attention",size:54,color:"#ffffff",font:"Georgia",stroke:"#000000",sw:1,bg:"",anim:"credits"},
   {label:"Cartouche reportage",text:"REPORTAGE",size:62,color:"#ffffff",font:"Arial Black",stroke:"",sw:0,bg:"#14243cdd",anim:"slideIn"},
   {label:"Cinéma minimal",text:"CHAPITRE I",size:75,color:"#ffffff",font:"Georgia",stroke:"",sw:0,bg:"",anim:"fade"},
   {label:"Impact social",text:"À NE PAS MANQUER",size:95,color:"#ffdd44",font:"Impact",stroke:"#111111",sw:5,bg:"",anim:"pulse"},
@@ -652,7 +653,7 @@ function addMedia(id, atIndex){
 function addOverlay(id,at=T){const m=media[id];if(!m||m.type==="audio"||exporting)return;commit();const c={id:uid(),media:id,at:Math.max(0,at),in:0,out:m.duration,speed:1,volume:1,fit:"contain",zoom:.42,panX:26,panY:26,opacity:1,filter:"Aucun",f:{...FILTERS.Aucun},trans:"none",kb:false,mute:true};S.overlays.push(c);sel={kind:"o",id:c.id};syncEls();renderAll();seek(c.at);openProps();toast("Incrustation ajoutée");}
 function addText(p){
   if(exporting||projectBusy)return;commit();
-  const x = { id:uid(), text:p.text, start:T, dur:3, x:.5, y:p.label === "Sous-titre" ? .82 : .4, size:p.size, color:p.color,
+  const x = { id:uid(), text:p.text, start:T, dur:p.anim==="credits"?12:3, x:.5, y:p.label === "Sous-titre" ? .82 : .4, size:p.size, color:p.color,
               font:p.font, stroke:p.stroke, sw:p.sw, bg:p.bg, anim:p.anim, glow:!!p.glow, bold:true, align:"center" };
   S.texts.push(x); sel = { kind:"t", id:x.id }; renderAll();
 }
@@ -1158,6 +1159,7 @@ function drawText(x){
   if("letterSpacing" in ctx)ctx.letterSpacing=(x.letterSpacing??0)+"px";
   const tw = Math.max(...full.map(l => ctx.measureText(l).width), 10);
   const th = lh * full.length;
+  if(x.anim==="credits"){const progress=clamp(p/Math.max(.05,x.dur),0,1);ctx.restore();ctx.save();ctx.globalAlpha=alpha*(x.opacity??1);ctx.font=`${x.bold?"bold ":""}${fs}px "${x.font}", sans-serif`;ctx.textAlign=x.align;ctx.textBaseline="middle";if("letterSpacing" in ctx)ctx.letterSpacing=(x.letterSpacing??0)+"px";ctx.translate(cx,H+th/2-(H+th)*progress); }
   const bx = x.align === "center" ? -tw / 2 : x.align === "left" ? 0 : -tw;
   if (x.bg){ ctx.fillStyle = x.bg; roundRect(bx - fs * .3, -th / 2 - fs * .15, tw + fs * .6, th + fs * .3, fs * .2); ctx.fill(); }
   if(x.shadow){ctx.shadowColor=x.shadowColor||"#000000";ctx.shadowBlur=x.shadowBlur??8;ctx.shadowOffsetX=x.shadowX??3;ctx.shadowOffsetY=x.shadowY??3;}else if (x.glow){ ctx.shadowColor = x.color; ctx.shadowBlur = fs * .4; }
@@ -1167,7 +1169,7 @@ function drawText(x){
     if(x.gradient){const g=ctx.createLinearGradient(0,-th/2,0,th/2);g.addColorStop(0,x.color);g.addColorStop(1,x.gradientColor||"#888888");ctx.fillStyle=g;}else ctx.fillStyle=x.color;ctx.fillText(l,0,ly);
   });
   ctx.restore();
-  const angle=(x.rotation||0)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);const corners=[[bx-10,-th/2-10],[bx+tw+10,-th/2-10],[bx-10,th/2+10],[bx+tw+10,th/2+10]].map(([a,b])=>[cx+sc*(a*cs-b*sn),cy+sc*(a*sn+b*cs)]);const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);x._box={x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};   // zone cliquable (non sauvegardée)
+  if(x.anim==="credits"){x._box=null;return;}const angle=(x.rotation||0)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);const corners=[[bx-10,-th/2-10],[bx+tw+10,-th/2-10],[bx-10,th/2+10],[bx+tw+10,th/2+10]].map(([a,b])=>[cx+sc*(a*cs-b*sn),cy+sc*(a*sn+b*cs)]);const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);x._box={x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};   // zone cliquable (non sauvegardée)
 }
 const easeOut = q => 1 - Math.pow(1 - q, 3);
 function roundRect(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
