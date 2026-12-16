@@ -10,6 +10,12 @@
 - Durées d’animation configurables et animations de sortie.
 - Persistance des nouveaux paramètres dans les projets .clipix.
 
+### Moteur vidéo
+- Composition native à la résolution de sortie ; 1080p60 WebM validé : 120 images sur 120, zéro image manquée, 2,69 s de rendu pour 2 s de vidéo.
+- Export MP4 H.264/AAC implémenté ; encodeurs indisponibles en CI, validation effective en attente.
+- Génériques défilants, styles collectifs des sous-titres, arrêt sur image et rampes segmentées : recette spécifique à poursuivre.
+- [Recette HD60 nº 68](https://github.com/asblPixels/CLIPIX/actions/runs/49853813528).
+
 ### Qualité
 - Tests de régression ajoutés ; [exécution nº 60](https://github.com/asblPixels/CLIPIX/actions/runs/49851956724).
 - Validation Android physique et captures actualisées encore nécessaires.
