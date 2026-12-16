@@ -16,9 +16,10 @@
       "url": "https://github.com/asblPixels/CLIPIX/issues/10",
       "evidence": [
         "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680",
-        "https://github.com/asblPixels/CLIPIX/actions/runs/49650673821"
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650673821",
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49745654372"
       ],
-      "note": "Recette Chromium du périmètre antérieur réussie. Toute modification ultérieure requiert une nouvelle recette."
+      "note": "Recette complète du moteur compatible optimisé réussie, y compris gestes de montage, fondus et export animé. La recette du nouveau mode précis est distincte et reste en cours."
     },
     {
       "id": "CLX-002",
@@ -43,9 +44,10 @@
       "acceptance": "Vérifier interpolation, découpe, sauvegarde des images clés; préparer les courbes de vitesse avec synchronisation audio/vidéo. Ne pas changer le moteur audio sans coordination.",
       "status": "A_REVOIR",
       "url": "https://github.com/asblPixels/CLIPIX/issues/12",
-      "note": "Images clés multiples et interpolation validées dans Chromium. Vitesse variable et revue indépendante restent à réaliser.",
+      "note": "Moteur temps réel optimisé validé : 90 images encodées sur 3 s, aucun intervalle >67 ms. Nouveau moteur précis WebM hors ligne (Mediabunny local), en validation.",
       "evidence": [
-        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680"
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49650364680",
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49745654372"
       ]
     },
     {
@@ -93,6 +95,20 @@
         "https://github.com/asblPixels/CLIPIX/actions/runs/49651475113"
       ],
       "note": "Récupération opt-in, rechargement, restauration et effacement vérifiés avec régression Chromium complète."
+    },
+    {
+      "id": "CLX-008",
+      "role": "VIDEO",
+      "priority": "P0",
+      "title": "Rendu à cadence fixe et réduction des saccades",
+      "scope": "WebCodecs, Mediabunny embarqué, export compatible, décodage et mixage hors ligne",
+      "acceptance": "Export d'une vidéo animée de 2 s à 30 FPS avec 60 images encodées, intervalles de 31 à 35 ms, mouvement et audio ; Android physique avant version stable.",
+      "status": "A_REVOIR",
+      "evidence": [
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49745654372",
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49746065945"
+      ],
+      "note": "Recette navigateur précise réussie : 60 images, 60 distinctes, 0 échéance manquée, 34 ms max, VP8/Opus. La validation Android physique reste requise."
     }
   ]
 }

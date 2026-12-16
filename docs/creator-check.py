@@ -10,6 +10,9 @@ with sync_playwright() as p:
     page.on("pageerror",lambda e: errors.append(str(e)))
     page.goto(URL)
     page.locator("#startOverlay").wait_for(state="visible")
+    assert page.locator("#tabs button").count()==6
+    assert not page.locator("#lib").is_visible()
+    assert not page.locator("#inspector").is_visible()
     page.screenshot(path=str(OUT/"01-start.png"))
     page.locator("#startDemo").click()
     page.locator("#startOverlay").wait_for(state="hidden",timeout=30000)
@@ -20,7 +23,23 @@ with sync_playwright() as p:
         page.locator("#trV .item").first.click(position={"x":30,"y":20})
         page.evaluate("seek(1.3)")
     def tab(k):
-        page.locator('#tabs [data-t="'+k+'"]').click()
+        direct=page.locator('#tabs [data-t="'+k+'"]')
+        if direct.count():
+            if not page.evaluate("(k)=>tab===k&&document.body.classList.contains('libraryOpen')",k):
+                direct.click()
+        else:
+            page.locator("#moreTools").click()
+            page.locator('[data-tool="'+k+'"]').click()
+        assert page.locator("#lib").is_visible()
+        assert not page.locator("#inspector").is_visible()
+    def inspector():
+        if not page.locator("#inspector").is_visible():
+            page.locator("#editBtn").click()
+        assert page.locator("#inspector").is_visible()
+        assert not page.locator("#lib").is_visible()
+    def preview_option(id):
+        page.locator("#previewMenu").click()
+        page.locator("#"+id).click()
     def capture(name):
         page.wait_for_timeout(250)
         page.screenshot(path=str(OUT/name),animations="disabled")
@@ -30,6 +49,7 @@ with sync_playwright() as p:
     assert page.locator("#mediaGrid .media").count()==1
     page.locator("#mediaSearch").fill("")
     capture("02-editor.png")
+    inspector()
     page.locator("#quickProps [data-quick=fit]").click()
     assert page.evaluate("findSel().fit")=="cover"
     page.locator("#advancedBtn").click()
@@ -39,9 +59,9 @@ with sync_playwright() as p:
     page.locator("[data-f='Golden Hour']").click()
     assert page.evaluate("findSel().filter")=="Golden Hour"
     capture("03-filters.png")
-    page.locator("#compareBtn").click()
+    preview_option("optionCompare")
     assert page.evaluate("compareBefore")
-    page.locator("#compareBtn").click()
+    preview_option("optionCompare")
     tab("fx")
     page.get_by_role("button",name="Pellicule 35 mm").click()
     assert page.evaluate("findSel().fx.length")==4
@@ -65,6 +85,60 @@ with sync_playwright() as p:
     wav.value.save_as("/tmp/clipix-check.wav")
     assert Path("/tmp/clipix-check.wav").read_bytes()[:4]==b"RIFF"
     page.locator("#modal").wait_for(state="hidden")
+    # Pointer-driven trim, fades, copy/paste and duplicate; undo preserves original.
+    page.evaluate("closeLibrary();closeProps();sel={kind:'v',id:S.clips[0].id};renderAll();seek(0)")
+    clip=page.locator("#trV .item").first
+    initial=page.evaluate("findSel().out")
+    handle=clip.locator(".h.r").bounding_box()
+    page.mouse.move(handle["x"]+handle["width"]/2,handle["y"]+handle["height"]/2)
+    page.mouse.down()
+    page.mouse.move(handle["x"]+handle["width"]/2-30,handle["y"]+handle["height"]/2,steps=6)
+    page.mouse.up()
+    assert page.evaluate("findSel().out")<initial-.4,(initial,page.evaluate("findSel().out"))
+    handle=clip.locator(".h.r").bounding_box()
+    page.mouse.move(handle["x"]+handle["width"]/2,handle["y"]+handle["height"]/2)
+    page.mouse.down()
+    page.mouse.move(handle["x"]+handle["width"]/2+30,handle["y"]+handle["height"]/2,steps=6)
+    page.mouse.up()
+    assert abs(page.evaluate("findSel().out")-initial)<.05
+    for side,dx in [("in",48),("out",-48)]:
+        grip=clip.locator('[data-fade="'+side+'"]').bounding_box()
+        page.mouse.move(grip["x"]+grip["width"]/2,grip["y"]+grip["height"]/2)
+        page.mouse.down()
+        page.mouse.move(grip["x"]+grip["width"]/2+dx,grip["y"]+grip["height"]/2,steps=8)
+        page.mouse.up()
+    assert page.evaluate("findSel().videoFadeIn>.7&&findSel().videoFadeOut>.7")
+    capture("20-fade-handles.png")
+    page.evaluate("""() => {const c=findSel();if(Math.abs(clipFadeAlpha(c,c.videoFadeIn/2)-.5)>.01)throw Error("Fade curve");const texts=S.texts;S.texts=[];seek(0);draw();const p=ctx.getImageData(cv.width/2,cv.height/2,1,1).data;S.texts=texts;if(p[0]+p[1]+p[2]>3)throw Error("Intro not black");}""")
+    page.locator("#timelineMenu").click()
+    page.locator("#optionCopy").click()
+    page.evaluate("seek(totalDur())")
+    page.locator("#timelineMenu").click()
+    page.locator("#optionPaste").click()
+    assert page.evaluate("S.clips.length===3&&findSel().videoFadeIn>.7")
+    page.locator("#timelineMenu").click()
+    page.locator("#optionDuplicate").click()
+    assert page.evaluate("S.clips.length===4")
+    page.evaluate("undo();undo();sel={kind:'v',id:S.clips[0].id};renderAll();seek(0)")
+    assert page.evaluate("S.clips.length===2")
+    page.evaluate("""async () => {const a=await projectArchive();const p=await readProject(a);if(p.state.clips[0].videoFadeIn<.7||p.state.clips[0].videoFadeOut<.7)throw Error("Lost fades");for(const m of p.bank.values())URL.revokeObjectURL(m.url);}""")
+    page.evaluate("S.clips[0].videoFadeIn=0;S.clips[0].videoFadeOut=0;renderAll()")
+    # Verify accelerated color and keying against CPU reference (tolerance for RGBA8 LUT).
+    result=page.evaluate("""() => {
+      const a=document.createElement("canvas"),b=document.createElement("canvas");a.width=b.width=8;a.height=b.height=8;
+      const x=a.getContext("2d"),y=b.getContext("2d");x.fillStyle="#a54c20";x.fillRect(0,0,8,4);x.fillStyle="#16b795";x.fillRect(0,4,8,4);y.drawImage(a,0,0);
+      const c={grade:{...GRADE_DEFAULT,exposure:.3,saturation:.7}},l=gradeTable(c);applyGradeCPU(l,x,8,8);
+      const gpu=gpuPost(c,y,8,8,1,l);if(!gpu)applyGradeCPU(l,y,8,8);
+      const u=x.getImageData(0,0,8,8).data,v=y.getImageData(0,0,8,8).data;
+      let delta=0;for(let i=0;i<u.length;i++)delta=Math.max(delta,Math.abs(u[i]-v[i]));if(delta>4)throw Error("GPU color mismatch "+delta);
+      x.fillStyle="#00ff00";x.fillRect(0,0,8,8);x.fillStyle="#ff0000";x.fillRect(0,0,4,4);y.clearRect(0,0,8,8);y.drawImage(a,0,0);
+      applyChromaCPU({},x,8,8);applyChroma({},y,8,8);
+      if(y.getImageData(1,1,1,1).data[3]<250||y.getImageData(7,7,1,1).data[3]>5)throw Error("Chroma GPU alpha");
+      if(filterCSS(FILTERS.Aucun)!=="none")throw Error("Neutral filter");
+      if(frameSchedule(.25,24,2).missed!==3)throw Error("Frame cadence");
+      return {gpu,delta};
+    }""")
+    print("Rendering fidelity:",result)
     # Real compositing and portable project roundtrip.
     page.evaluate("""async () => {
       seek(0.6); setTab("media");
@@ -98,11 +172,12 @@ with sync_playwright() as p:
     tab("guide")
     assert page.locator(".guideStep").count()==5
     capture("15-guide.png")
-    page.locator("#safeBtn").click()
+    preview_option("optionSafe")
     assert page.locator("#safeFrame").is_visible()
-    page.locator("#safeBtn").click()
+    preview_option("optionSafe")
     assert not page.locator("#safeFrame").is_visible()
     select_clip()
+    inspector()
     page.locator("#advancedBtn").click()
     page.locator("#keyTime").fill("0")
     page.locator("#keyZoom").fill("1")
@@ -120,6 +195,7 @@ with sync_playwright() as p:
     assert page.locator(".brandMark svg").count()==1
     page.wait_for_function("Object.values(media).some(m=>m.type==='audio'&&m.peaks?.length)",timeout=30000)
     assert page.locator("#trA .waveform").count()>0
+    page.evaluate("closeLibrary();closeProps();sel=null;renderAll()")
     page.locator("#trV .joinTransition").first.click()
     assert page.locator("#transitionGroup").is_visible()
     page.locator("#transitionGroup").select_option("Caméra")
@@ -159,14 +235,18 @@ with sync_playwright() as p:
     assert page.locator("[data-template]").count()==6
     capture("13-templates.png")
     page.set_viewport_size({"width":430,"height":932})
-    page.evaluate("closeProps(); seek(1.3)")
-    tab("media")
+    page.evaluate("closeProps(); closeLibrary(); seek(1.3)")
+    assert not page.locator("#lib").is_visible()
+    assert not page.locator("#inspector").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     capture("08-mobile.png")
     # Check actual element rectangles, not just document scrollWidth (which can hide clipping).
     for w,h in [(320,480),(360,640),(390,844),(430,932),(844,390),(932,430)]:
         page.set_viewport_size({"width":w,"height":h})
-        page.evaluate("closeProps(); seek(1.3)")
+        page.evaluate("closeProps(); closeLibrary(); seek(1.3)")
+        assert page.locator("#tabs button").count()==6
+        assert not page.locator("#lib").is_visible()
+        assert not page.locator("#inspector").is_visible()
         for ratio in ["9:16","16:9","1:1","4:5"]:
             page.locator("#ratio").select_option(ratio)
             page.wait_for_timeout(120)
@@ -189,6 +269,18 @@ with sync_playwright() as p:
         assert box["x"]>=0 and box["y"]>=0 and box["x"]+box["width"]<=w+1 and box["y"]+box["height"]<=h+1,(w,h,box)
         page.locator("#deliverClose").click()
         capture("mobile-%sx%s.png"%(w,h))
+        tab("media")
+        box=page.locator("#lib").bounding_box()
+        assert box["x"]>=0 and box["y"]>=0 and box["x"]+box["width"]<=w+1 and box["y"]+box["height"]<=h+1,(w,h,box)
+        page.locator("#closeLibrary").click()
+        assert not page.locator("#lib").is_visible()
+        page.locator("#moreTools").click()
+        assert page.locator("#toolMenu").is_visible()
+        assert page.locator("#toolMenu [data-tool]").count()==7
+        page.locator("#toolMenuClose").click()
+        page.locator("#timelineMenu").click()
+        assert page.locator("#timelineOptions").is_visible()
+        page.locator("#timelineClose").click()
     # A real, small video export and the post-export share dialog.
     page.set_viewport_size({"width":1000,"height":760})
     page.evaluate("""() => {S.overlays=[];S.texts=[];S.audios=[];S.clips=S.clips.slice(0,1);const c=S.clips[0];c.out=Math.min(c.out,c.in+1);c.fx=[];delete c.grade;c.trans="none";S.ratio="16:9";syncEls();afterLoad();seek(0);}""")
@@ -202,6 +294,9 @@ with sync_playwright() as p:
     assert video.value.suggested_filename.endswith((".mp4",".webm"))
     video.value.save_as("/tmp/clipix-check-video")
     assert Path("/tmp/clipix-check-video").stat().st_size>1000
+    report=page.evaluate("lastRenderReport")
+    assert report["frames"]>0 and report["fps"]==24,report
+    print("Render cadence:",report)
     page.locator("#shareDialog").wait_for(state="visible")
     assert page.evaluate("shareFile && shareFile.size>1000")
     assert page.locator("[data-social]").count()==4
@@ -257,6 +352,25 @@ with sync_playwright() as p:
     page.locator("#recoveryDelete").click()
     page.wait_for_function("!recoveryEntry")
     page.locator("#projectClose").click()
+    # Verify real pixel changes for every effect on the same textured source.
+    changes=page.evaluate("""() => {
+      const W=160,H=90,results={};for(const [id,m] of Object.entries(FX_MODULES)){
+        fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;
+        const g=fxCtx,im=g.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=4*(y*W+x);im.data[i]=(x*7+y*3)%256;im.data[i+1]=(y*9+x)%256;im.data[i+2]=(x*3+y*5)%256;im.data[i+3]=255;}g.putImageData(im,0,0);
+        g.save();try{m.run(g,W,H,.63,.85);}finally{g.restore();}
+        const out=g.getImageData(0,0,W,H).data;let n=0;for(let i=0;i<out.length;i+=4)if(Math.abs(out[i]-im.data[i])+Math.abs(out[i+1]-im.data[i+1])+Math.abs(out[i+2]-im.data[i+2])>3)n++;results[id]=n;
+      }return results;
+    }""")
+    print("FX pixel changes:",changes,flush=True)
+    assert all(v>0 for v in changes.values()),changes
+    page.evaluate("sel=null;seek(.3);setTab('fx')")
+    assert page.evaluate("!!fxSelection()")
+    page.locator("[data-fxadd=letterbox]").click()
+    assert page.evaluate("findSel().fx.some(e=>e.id==='letterbox'&&e.on)")
+    page.locator("[data-fxadd=letterbox]").click()
+    assert page.evaluate("findSel().fx.filter(e=>e.id==='letterbox').length===1")
+    assert page.locator("[data-fxadd=letterbox] img").count()==1
+    capture("22-fx-easy.png")
     if errors: raise RuntimeError("JS page errors: "+" | ".join(errors[:10]))
     browser.close()
     print("Creator Studio UI, filter/FX/grade/audio and WAV browser checks passed.")
