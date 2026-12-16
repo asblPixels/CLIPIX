@@ -1148,21 +1148,22 @@ function drawText(x){
   const lines = txt.split("\n");
   const fs = x.size;
   ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = alpha*(x.opacity??1);
   ctx.font = `${x.bold ? "bold " : ""}${fs}px "${x.font}", sans-serif`;
   ctx.textAlign = x.align; ctx.textBaseline = "middle";
   const cx = x.x * W + dx, cy = x.y * H + dy;
   ctx.translate(cx, cy); ctx.rotate((x.rotation||0)*Math.PI/180);ctx.scale(sc, sc);
-  const lh = fs * 1.15, full = x.text.split("\n");
+  const lh = fs * (x.lineSpacing??1.15), full = x.text.split("\n");
+  if("letterSpacing" in ctx)ctx.letterSpacing=(x.letterSpacing??0)+"px";
   const tw = Math.max(...full.map(l => ctx.measureText(l).width), 10);
   const th = lh * full.length;
   const bx = x.align === "center" ? -tw / 2 : x.align === "left" ? 0 : -tw;
   if (x.bg){ ctx.fillStyle = x.bg; roundRect(bx - fs * .3, -th / 2 - fs * .15, tw + fs * .6, th + fs * .3, fs * .2); ctx.fill(); }
-  if (x.glow){ ctx.shadowColor = x.color; ctx.shadowBlur = fs * .4; }
+  if(x.shadow){ctx.shadowColor=x.shadowColor||"#000000";ctx.shadowBlur=x.shadowBlur??8;ctx.shadowOffsetX=x.shadowX??3;ctx.shadowOffsetY=x.shadowY??3;}else if (x.glow){ ctx.shadowColor = x.color; ctx.shadowBlur = fs * .4; }
   lines.forEach((l, i) => {
     const ly = -th / 2 + lh * (i + .5);
     if (x.stroke && x.sw){ ctx.lineJoin = "round"; ctx.strokeStyle = x.stroke; ctx.lineWidth = x.sw * 2; ctx.strokeText(l, 0, ly); }
-    ctx.fillStyle = x.color; ctx.fillText(l, 0, ly);
+    if(x.gradient){const g=ctx.createLinearGradient(0,-th/2,0,th/2);g.addColorStop(0,x.color);g.addColorStop(1,x.gradientColor||"#888888");ctx.fillStyle=g;}else ctx.fillStyle=x.color;ctx.fillText(l,0,ly);
   });
   ctx.restore();
   const angle=(x.rotation||0)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);const corners=[[bx-10,-th/2-10],[bx+tw+10,-th/2-10],[bx-10,th/2+10],[bx+tw+10,th/2+10]].map(([a,b])=>[cx+sc*(a*cs-b*sn),cy+sc*(a*sn+b*cs)]);const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);x._box={x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};   // zone cliquable (non sauvegardée)
@@ -1584,7 +1585,7 @@ function renderProps(){
       ${slider("size", "Taille", 16, 260, 1, o.size, "px")}${slider("rotation","Rotation",-180,180,1,o.rotation||0,"°")}<div class="row"><label><input type="checkbox" data-c="bold" ${o.bold?"checked":""}> Gras</label></div>
       <div class="row2 row"><div><label>Couleur</label><input type="color" data-col="color" value="${o.color}"></div>
         <div><label>Contour</label><input type="color" data-col="stroke" value="${o.stroke || "#000000"}"></div></div>
-      ${slider("sw", "Épaisseur du contour", 0, 15, 1, o.sw, "px")}
+      ${slider("sw", "Épaisseur du contour", 0, 15, 1, o.sw, "px")}${slider("opacity","Opacité",0,1,.01,o.opacity??1)}<details class="sec"><summary>Typographie avancée</summary>${slider("letterSpacing","Espacement des lettres",-2,20,1,o.letterSpacing??0," px")}${slider("lineSpacing","Interligne",.8,2.5,.05,o.lineSpacing??1.15)}<div class="row"><label><input type="checkbox" data-c="gradient" ${o.gradient?"checked":""}> Dégradé vertical</label><input type="color" data-col="gradientColor" value="${o.gradientColor||"#888888"}"></div><div class="row"><label><input type="checkbox" data-c="shadow" ${o.shadow?"checked":""}> Ombre portée</label><input type="color" data-col="shadowColor" value="${o.shadowColor||"#000000"}"></div>${slider("shadowBlur","Flou de l’ombre",0,40,1,o.shadowBlur??8," px")}${slider("shadowX","Décalage X",-30,30,1,o.shadowX??3," px")}${slider("shadowY","Décalage Y",-30,30,1,o.shadowY??3," px")}</details>
       <div class="row2 row"><div><label><span><input type="checkbox" data-c="bgOn" ${o.bg ? "checked" : ""}> Fond</span></label><input type="color" data-col="bg" value="${(o.bg || "#000000").slice(0,7)}"></div>
         <div><label><span><input type="checkbox" data-c="glow" ${o.glow ? "checked" : ""}> Lueur</span></label></div></div>
       <div class="row"><label>Alignement</label><select data-s="align"><option value="left">Gauche</option><option value="center">Centre</option><option value="right">Droite</option></select></div>
@@ -2005,7 +2006,7 @@ function cleanProjectState(s,bank,luts){
  if(Array.isArray(x.fx))c.fx=x.fx.slice(0,24).filter(e=>e&&Object.hasOwn(FX_MODULES,e.id)).map(e=>({id:e.id,amount:safeNum(e.amount,50,0,100),on:!!e.on}));
  if(Array.isArray(x.keys)){c.keys=x.keys.slice(0,100).filter(k=>k&&Number.isFinite(k.t)&&k.t>=0&&k.t<=max).map(k=>({t:k.t,zoom:safeNum(k.zoom,1,.1,3),x:safeNum(k.x,0,-100,100),y:safeNum(k.y,0,-100,100),rotation:safeNum(k.rotation,0,-180,180),ease:safeChoice(k.ease,["smooth","linear","hold"],"smooth")})).sort((a,b)=>a.t-b.t);}
  if(x.motion)c.motion={endZoom:safeNum(x.motion.endZoom,1,.5,3),endX:safeNum(x.motion.endX,0,-100,100),endY:safeNum(x.motion.endY,0,-100,100),endRotation:safeNum(x.motion.endRotation,0,-180,180),ease:safeChoice(x.motion.ease,["smooth","linear"],"smooth")};normalizeClipFades(c);return c;}
- const state={ratio:s.ratio,bg:safeColor(s.bg,"#000000"),clips:list("clips").map(x=>av(x,"v")),overlays:list("overlays").map(x=>av(x,"o")),audios:list("audios").map(x=>av(x,"a")),texts:list("texts").map(x=>({id:takeId(x.id),text:safeText(x.text,"Texte",5000),start:safeNum(x.start,0,0,36000),dur:safeNum(x.dur,3,.05,3600),x:safeNum(x.x,.5,0,1),y:safeNum(x.y,.5,0,1),size:safeNum(x.size,70,16,260),rotation:safeNum(x.rotation,0,-180,180),color:safeColor(x.color,"#ffffff"),stroke:safeColor(x.stroke,"#000000"),sw:safeNum(x.sw,0,0,15),bg:x.bg?safeColor(x.bg,""):"",font:safeChoice(x.font,FONTS,"Verdana"),anim:safeChoice(x.anim,Object.keys(ANIMS),"none"),glow:!!x.glow,bold:!!x.bold,caption:!!x.caption,align:safeChoice(x.align,["left","center","right"],"center")}))};
+ const state={ratio:s.ratio,bg:safeColor(s.bg,"#000000"),clips:list("clips").map(x=>av(x,"v")),overlays:list("overlays").map(x=>av(x,"o")),audios:list("audios").map(x=>av(x,"a")),texts:list("texts").map(x=>({id:takeId(x.id),text:safeText(x.text,"Texte",5000),start:safeNum(x.start,0,0,36000),dur:safeNum(x.dur,3,.05,3600),x:safeNum(x.x,.5,0,1),y:safeNum(x.y,.5,0,1),size:safeNum(x.size,70,16,260),rotation:safeNum(x.rotation,0,-180,180),opacity:safeNum(x.opacity,1,0,1),letterSpacing:safeNum(x.letterSpacing,0,-2,20),lineSpacing:safeNum(x.lineSpacing,1.15,.8,2.5),gradient:!!x.gradient,gradientColor:safeColor(x.gradientColor,"#888888"),shadow:!!x.shadow,shadowColor:safeColor(x.shadowColor,"#000000"),shadowBlur:safeNum(x.shadowBlur,8,0,40),shadowX:safeNum(x.shadowX,3,-30,30),shadowY:safeNum(x.shadowY,3,-30,30),color:safeColor(x.color,"#ffffff"),stroke:safeColor(x.stroke,"#000000"),sw:safeNum(x.sw,0,0,15),bg:x.bg?safeColor(x.bg,""):"",font:safeChoice(x.font,FONTS,"Verdana"),anim:safeChoice(x.anim,Object.keys(ANIMS),"none"),glow:!!x.glow,bold:!!x.bold,caption:!!x.caption,align:safeChoice(x.align,["left","center","right"],"center")}))};
  if(state.clips.reduce((a,c)=>a+clipDur(c),0)>36000)throw Error("Timeline trop longue");return state;
 }
 async function projectArchive(maxBytes=PROJECT_LIMIT){
