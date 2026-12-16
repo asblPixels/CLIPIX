@@ -72,3 +72,20 @@ Dans Mixage → Analyser le son, choisissez un clip audio ou une vidéo avec pis
 La copie de secours a passé le test Chromium [49651475113](https://github.com/asblPixels/CLIPIX/actions/runs/49651475113), mission CLX-007 clôturée. Les nouveaux outils audio font l'objet d'une recette supplémentaire. Principes : pas de publicité, compte obligatoire, filigrane imposé ni abonnement pour les outils locaux.
 
 Références concurrentielles à titre de veille, non de code repris : [Filmora Silence Detection](https://filmora.wondershare.com/silence-detection.html), [CapCut Desktop](https://www.capcut.com/resource/capcut-desktop-tutorial). Priorités futures : transcription locale, segmentation sans fond vert, nettoyage audio, recadrage intelligent, montage par rythme, traitement par lots et performances. Étudier les licences et coûts matériels avant d'intégrer un moteur externe.
+
+## Moteur de rendu — 16 décembre 2026
+
+### Export compatible : recette réussie
+Le moteur utilise une horloge monotone, une surface de capture cadencée et un diagnostic des échéances manquées. Les traitements de couleur et chroma key peuvent utiliser WebGL2, avec repli CPU optimisé. Le rendu neutre évite les filtres inutiles. Le rendu au repos est ralenti.
+
+Preuve : [recette Chromium 49745654372](https://github.com/asblPixels/CLIPIX/actions/runs/49745654372), réussie, vidéo synthétique animée VP9/Opus de 3,008 s, export 360p/30 FPS : 90 images encodées, intervalle médian 33,3 ms, maximum 35,8 ms, aucun intervalle supérieur à 67 ms. Temps de composition moyen mesuré 3,7 ms. Étalonnage 720p : ancien CPU 55,2 ms, nouveau CPU 28,3 ms, WebGL2 40,55 ms dans cet environnement. Le GPU n'est pas nécessairement plus rapide (notamment si WebGL est émulé). Aucun chiffre de performance Android physique n'est revendiqué.
+
+### Export précis (expérimental)
+Exporter → Moteur de rendu → Précis — image par image. La distribution autonome construite avec `python tools/build_media.py` embarque Mediabunny 1.66.5 (MPL-2.0) localement, sans téléchargement à l'exécution. WebCodecs compatible requis. Le fichier source HTML seul conserve le mode compatible. Décodage séquentiel des images vidéo, composition des effets puis encodage WebM VP8/VP9 avec Opus pour les sorties avec audio. Chaque image reçoit un timestamp à cadence fixe ; la vitesse de calcul peut allonger le temps d'attente, sans modifier la cadence de sortie. L'audio est rendu hors ligne avec le mixage et les fondus ; une modification de vitesse peut modifier sa hauteur. Ce mode utilise le rendu interne du projet, et agrandit les dimensions supérieures, sans prétendre au 1080p natif.
+
+Limites initiales : 5 minutes, côté maximal 1920 px, 180 Mo estimés, 80 clips vidéo et 6 vidéos simultanées ; les fichiers non décodables ne doivent pas être exportés silencieusement. Export MP4 compatible conservé. La vérification Android WebView physique reste nécessaire. La recette précise contrôle les 60 images attendues d'une vidéo animée de 2 secondes, les timestamps, les images distinctes et la présence de l'audio. Statut de cette nouvelle recette : en validation.
+
+Références : https://mediabunny.dev/guide/media-sinks ; https://mediabunny.dev/guide/media-sources ; https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API . Licence et source de Mediabunny incluses dans le HTML généré.
+
+### Workspace et montage
+Aperçu et timeline au premier plan ; cinq familles principales et menu Plus. Panneaux contextuels fermables, réglages accessibles par Modifier. Poignées latérales : ajuster les points source ; vidéo prolongée dans les limites du fichier, images fixes prolongeables. Coins supérieurs : durée des fondus vidéo ; les fondus principaux vont au noir et les incrustations deviennent transparentes. Copier/coller dans le projet (Ctrl+C/V) et dupliquer (Ctrl+D) ; le menu Montage offre ces commandes sur téléphone. Les modifications restent annulables. La recette antérieure vérifie les gestes de souris et la conservation des fondus dans le projet.
