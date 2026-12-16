@@ -59,6 +59,8 @@ with sync_playwright() as p:
     page.locator("[data-f='Golden Hour']").click()
     assert page.evaluate("findSel().filter")=="Golden Hour"
     capture("03-filters.png")
+    page.locator("#visualApply").click()
+    assert page.evaluate("!visualDraft&&findSel().filter==='Golden Hour'")
     preview_option("optionCompare")
     assert page.evaluate("compareBefore")
     preview_option("optionCompare")
@@ -66,9 +68,12 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Pellicule 35 mm").click()
     assert page.evaluate("findSel().fx.length")==4
     capture("04-effects.png")
+    page.locator("#visualApply").click()
+    assert page.evaluate("!visualDraft&&findSel().fx.length===4")
     tab("grade")
     page.locator("#gradeLook").select_option(label="Film print chaud")
     capture("05-color.png")
+    page.locator("#visualApply").click()
     page.locator("#trA .item").first.click(position={"x":30,"y":20})
     tab("mix")
     page.locator("#mixPreset").select_option(label="Voix claire")
@@ -371,6 +376,13 @@ with sync_playwright() as p:
     assert page.evaluate("findSel().fx.filter(e=>e.id==='letterbox').length===1")
     assert page.locator("[data-fxadd=letterbox] img").count()==1
     capture("22-fx-easy.png")
+    before=page.evaluate("visualDraft.before")
+    page.locator("#visualCancel").click()
+    assert page.evaluate("JSON.stringify(S)")==before
+    page.evaluate("setTab('fx')")
+    page.locator("[data-fxadd=letterbox]").click()
+    page.locator("#visualApply").click()
+    assert page.evaluate("!visualDraft&&findSel().fx.some(e=>e.id==='letterbox')")
     if errors: raise RuntimeError("JS page errors: "+" | ".join(errors[:10]))
     browser.close()
     print("Creator Studio UI, filter/FX/grade/audio and WAV browser checks passed.")
