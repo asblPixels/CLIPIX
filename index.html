@@ -1132,7 +1132,7 @@ function draw(){
   for(const c of S.overlays)if(T>=c.at&&T<c.at+clipDur(c))drawClip(c,c.at,clipDur(c),(c.opacity??1)*clipFadeAlpha(c,T-c.at));
   for (const x of S.texts) if (T >= x.start && T < x.start + x.dur) drawText(x);
   if (!exporting && !playing && sel && sel.kind === "t"){ const x = findSel(); if (x && T >= x.start && T < x.start + x.dur && x._box){
-    ctx.save(); ctx.strokeStyle = "#ffb020"; ctx.setLineDash([10,6]); ctx.lineWidth = 3; const b = x._box; ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.restore(); } }
+    ctx.save(); ctx.strokeStyle = "#ffb020"; ctx.setLineDash([10,6]); ctx.lineWidth = 3; const b = x._box; ctx.strokeRect(b.x, b.y, b.w, b.h);ctx.setLineDash([]);const u=8*cv.width/Math.max(1,cv.getBoundingClientRect().width);ctx.fillStyle="#fff";for(const [x,y] of textHandles(b)){ctx.fillRect(x-u/2,y-u/2,u,u);ctx.strokeRect(x-u/2,y-u/2,u,u);}if(cvDrag?.moved&&!cvDrag.corner){ctx.strokeStyle="#65e6ef";ctx.lineWidth=2;if(x.x===.5){ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();}if(x.y===.5){ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();}}ctx.restore(); } }
 }
 function drawText(x){
   const W = cv.width, H = cv.height, p = T - x.start, rest = x.start + x.dur - T;
@@ -1393,21 +1393,28 @@ function dupSel(){
 
 /* ---------- Déplacer un texte directement dans l'aperçu ---------- */
 let cvDrag = null;
-cv.addEventListener("pointerdown", ev => {
-  const r = cv.getBoundingClientRect(), px = (ev.clientX - r.left) * cv.width / r.width, py = (ev.clientY - r.top) * cv.height / r.height;
-  const hit = [...S.texts].reverse().find(x => T >= x.start && T < x.start + x.dur && x._box && px >= x._box.x && px <= x._box.x + x._box.w && py >= x._box.y && py <= x._box.y + x._box.h);
-  if (!hit) return;
-  sel = { kind:"t", id:hit.id }; renderProps(); renderTimeline();
-  cvDrag = { x:hit, px, py, ox:hit.x, oy:hit.y, snap:JSON.stringify(S) }; cv.setPointerCapture(ev.pointerId);
+function textHandles(b){return [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]];}
+function canvasPoint(ev){const r=cv.getBoundingClientRect();return [(ev.clientX-r.left)*cv.width/r.width,(ev.clientY-r.top)*cv.height/r.height];}
+cv.addEventListener("pointerdown",ev=>{
+ if(exporting||projectBusy||ev.button!==0)return;
+ const [px,py]=canvasPoint(ev),r=cv.getBoundingClientRect(),tol=18*cv.width/r.width;
+ const selected=sel?.kind==="t"?findSel():null;
+ const visible=x=>x&&T>=x.start&&T<x.start+x.dur&&x._box;
+ const corner=visible(selected)&&textHandles(selected._box).find(([x,y])=>Math.hypot(px-x,py-y)<=tol);
+ const hit=corner?selected:[...S.texts].reverse().find(x=>visible(x)&&px>=x._box.x&&px<=x._box.x+x._box.w&&py>=x._box.y&&py<=x._box.y+x._box.h);
+ if(!hit)return;pause();sel={kind:"t",id:hit.id};renderProps();renderTimeline();
+ cvDrag={x:hit,px,py,ox:hit.x,oy:hit.y,size:hit.size,corner:!!corner,moved:false,pointerId:ev.pointerId,snap:JSON.stringify(S),draft:!!visualDraft};
+ cv.setPointerCapture(ev.pointerId);ev.preventDefault();invalidatePreview();draw();
 });
-cv.addEventListener("pointermove", ev => {
-  if (!cvDrag) return;
-  const r = cv.getBoundingClientRect(), px = (ev.clientX - r.left) * cv.width / r.width, py = (ev.clientY - r.top) * cv.height / r.height;
-  let nx = cvDrag.ox + (px - cvDrag.px) / cv.width, ny = cvDrag.oy + (py - cvDrag.py) / cv.height;
-  if (Math.abs(nx - .5) < .015) nx = .5;            // aimant au centre
-  cvDrag.x.x = clamp(nx, 0, 1); cvDrag.x.y = clamp(ny, 0, 1);
+cv.addEventListener("pointermove",ev=>{
+ if(!cvDrag||cvDrag.pointerId!==ev.pointerId)return;const d=cvDrag,[px,py]=canvasPoint(ev);
+ if(!d.moved&&Math.hypot(px-d.px,py-d.py)<3)return;d.moved=true;
+ if(d.corner){const cx=d.ox*cv.width,cy=d.oy*cv.height;d.x.size=Math.round(clamp(d.size*Math.hypot(px-cx,py-cy)/Math.max(1,Math.hypot(d.px-cx,d.py-cy)),16,260));}
+ else{let nx=d.ox+(px-d.px)/cv.width,ny=d.oy+(py-d.py)/cv.height;if(Math.abs(nx-.5)<.015)nx=.5;if(Math.abs(ny-.5)<.015)ny=.5;d.x.x=clamp(nx,0,1);d.x.y=clamp(ny,0,1);}
+ invalidatePreview();draw();
 });
-cv.addEventListener("pointerup", () => { if (cvDrag){ past.push(cvDrag.snap); future = []; cvDrag = null; renderProps(); } });
+cv.addEventListener("pointerup",ev=>{if(!cvDrag||cvDrag.pointerId!==ev.pointerId)return;const d=cvDrag;cvDrag=null;if(d.moved&&!d.draft){past.push(d.snap);if(past.length>100)past.shift();future=[];}renderProps();renderTimeline();invalidatePreview();draw();});
+cv.addEventListener("pointercancel",()=>{if(!cvDrag)return;const d=cvDrag;cvDrag=null;Object.assign(d.x,{x:d.ox,y:d.oy,size:d.size});renderProps();invalidatePreview();draw();});
 
 /* =========================================================
    8. PANNEAU DE GAUCHE (Médias, Texte, Audio, Filtres, Transitions)
