@@ -50,5 +50,29 @@ with tempfile.TemporaryDirectory() as tmp:
         assert max(gaps)<.035 and min(gaps)>.031,summary
         assert unique>=50,summary
         assert any(s["codec_type"]=="audio" for s in streams),summary
+        assert report["nativeComposition"] and report["renderWidth"]==640 and report["renderHeight"]==360,report
+        assert page.evaluate("cv.width===1280 && cv.height===720")
+        # Exercise 1080p60 with MP4 where the browser exposes both encoders.
+        supported=page.evaluate("""async () => !!(await ClipixMedia.getFirstEncodableVideoCodec(["avc"],{width:1920,height:1080})) && !!(await ClipixMedia.getFirstEncodableAudioCodec(["aac"],{numberOfChannels:2,sampleRate:48000}))""")
+        page.locator("#shareClose").click()
+        page.locator("#exportBtn").click()
+        page.locator("#deliverEngine").select_option("offline")
+        page.locator("#deliverSize").select_option("1080")
+        page.locator("#deliverFps").select_option("60")
+        page.locator("#deliverCodec").select_option("video/mp4" if supported else "video/webm")
+        with page.expect_download(timeout=180000) as hd:
+            page.locator("#deliverGo").click()
+        hdout=OUT/("precise-hd.mp4" if supported else "precise-hd.webm")
+        hd.value.save_as(str(hdout))
+        page.wait_for_function("!exporting",timeout=180000)
+        hdreport=page.evaluate("lastRenderReport")
+        info=json.loads(subprocess.check_output(["ffprobe","-v","error","-count_frames","-show_streams","-of","json",str(hdout)]))["streams"]
+        v=next(s for s in info if s["codec_type"]=="video")
+        a=next(s for s in info if s["codec_type"]=="audio")
+        assert (v["width"],v["height"],int(v["nb_read_frames"]))==(1920,1080,120),v
+        assert hdreport["nativeComposition"] and hdreport["missed"]==0,hdreport
+        if supported: assert v["codec_name"]=="h264" and a["codec_name"]=="aac",info
+        (OUT/"precise-hd-report.json").write_text(json.dumps({"mp4_supported":supported,"render":hdreport,"streams":info},indent=2))
+        print("HD60 export:",hdreport,"MP4 supported:",supported,flush=True)
         assert not errors,errors
         browser.close()
