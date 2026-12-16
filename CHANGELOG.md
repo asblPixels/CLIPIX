@@ -26,3 +26,11 @@
 - Fondus vidéo par poignées, découpe, duplication et presse-papiers.
 - Moteur temps réel optimisé et rendu précis WebM image par image.
 - [Historique des distributions](https://github.com/asblPixels/CLIPIX/releases).
+
+### Validation du moteur — 16 décembre 2026
+
+- Composition native 1920 × 1080 à 60 i/s : 120 images encodées, aucune manquée, 1,682 s de rendu pour une source de 2 s (WebM VP8, environnement CI).
+- MP4 H.264/AAC implémenté, non validé faute d’encodeurs disponibles en CI.
+- Arrêt sur image inséré dans le clip, durée réglable de 0,5 à 20 s ; recette dédiée à compléter.
+- Styles collectifs des sous-titres et générique défilant : recette dédiée à compléter.
+- [Exécution CI](https://github.com/asblPixels/CLIPIX/actions/runs/49857720164) · [HTML autonome](https://github.com/asblPixels/CLIPIX/actions/runs/49857720164/artifacts/17026883764) · [Captures et rapports](https://github.com/asblPixels/CLIPIX/actions/runs/49857720164/artifacts/17027097854).
