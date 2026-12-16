@@ -1148,7 +1148,7 @@ function drawText(x){
   if(x.anim==="flicker"){alpha=ain*aout*(.85+.15*Math.sin(p*15));}
   if(x.exitAnim&&x.exitAnim!=="none"){const q=clamp(rest/(x.exitDuration??.4),0,1);if(x.exitAnim==="fade")alpha*=q;if(x.exitAnim==="down"){dy+=(1-q)*80;alpha*=q;}if(x.exitAnim==="zoom"){sc*=.5+.5*q;alpha*=q;}}
   const lines = txt.split("\n");
-  const fs = x.size;
+  const renderScale=cv.height/RES[S.ratio][1],fs=x.size*renderScale;
   ctx.save();
   ctx.globalAlpha = alpha*(x.opacity??1);
   ctx.font = `${x.bold ? "bold " : ""}${fs}px "${x.font}", sans-serif`;
@@ -1156,16 +1156,16 @@ function drawText(x){
   const cx = x.x * W + dx, cy = x.y * H + dy;
   ctx.translate(cx, cy); ctx.rotate((x.rotation||0)*Math.PI/180);ctx.scale(sc, sc);
   const lh = fs * (x.lineSpacing??1.15), full = x.text.split("\n");
-  if("letterSpacing" in ctx)ctx.letterSpacing=(x.letterSpacing??0)+"px";
+  if("letterSpacing" in ctx)ctx.letterSpacing=((x.letterSpacing??0)*renderScale)+"px";
   const tw = Math.max(...full.map(l => ctx.measureText(l).width), 10);
   const th = lh * full.length;
-  if(x.anim==="credits"){const progress=clamp(p/Math.max(.05,x.dur),0,1);ctx.restore();ctx.save();ctx.globalAlpha=alpha*(x.opacity??1);ctx.font=`${x.bold?"bold ":""}${fs}px "${x.font}", sans-serif`;ctx.textAlign=x.align;ctx.textBaseline="middle";if("letterSpacing" in ctx)ctx.letterSpacing=(x.letterSpacing??0)+"px";ctx.translate(cx,H+th/2-(H+th)*progress); }
+  if(x.anim==="credits"){const progress=clamp(p/Math.max(.05,x.dur),0,1);ctx.restore();ctx.save();ctx.globalAlpha=alpha*(x.opacity??1);ctx.font=`${x.bold?"bold ":""}${fs}px "${x.font}", sans-serif`;ctx.textAlign=x.align;ctx.textBaseline="middle";if("letterSpacing" in ctx)ctx.letterSpacing=((x.letterSpacing??0)*renderScale)+"px";ctx.translate(cx,H+th/2-(H+th)*progress); }
   const bx = x.align === "center" ? -tw / 2 : x.align === "left" ? 0 : -tw;
   if (x.bg){ ctx.fillStyle = x.bg; roundRect(bx - fs * .3, -th / 2 - fs * .15, tw + fs * .6, th + fs * .3, fs * .2); ctx.fill(); }
   if(x.shadow){ctx.shadowColor=x.shadowColor||"#000000";ctx.shadowBlur=x.shadowBlur??8;ctx.shadowOffsetX=x.shadowX??3;ctx.shadowOffsetY=x.shadowY??3;}else if (x.glow){ ctx.shadowColor = x.color; ctx.shadowBlur = fs * .4; }
   lines.forEach((l, i) => {
     const ly = -th / 2 + lh * (i + .5);
-    if (x.stroke && x.sw){ ctx.lineJoin = "round"; ctx.strokeStyle = x.stroke; ctx.lineWidth = x.sw * 2; ctx.strokeText(l, 0, ly); }
+    if (x.stroke && x.sw){ ctx.lineJoin = "round"; ctx.strokeStyle = x.stroke; ctx.lineWidth = x.sw * 2 * renderScale; ctx.strokeText(l, 0, ly); }
     if(x.gradient){const g=ctx.createLinearGradient(0,-th/2,0,th/2);g.addColorStop(0,x.color);g.addColorStop(1,x.gradientColor||"#888888");ctx.fillStyle=g;}else ctx.fillStyle=x.color;ctx.fillText(l,0,ly);
   });
   ctx.restore();
@@ -1804,7 +1804,7 @@ async function exportPrecise(o){
   const plan=precisePlan(fps,dur);frames=plan.count;const renderDur=frames/fps;
   if(plan.byClip.size>80)throw Error("Plus de 80 clips vidéo pour ce moteur expérimental");
   check();const mixed=hasAudio?await preciseAudio(mb,inputFor,renderDur,o,check):null;check();
-  const surface=document.createElement("canvas");surface.width=dims[0];surface.height=dims[1];const g=surface.getContext("2d",{alpha:false});g.imageSmoothingQuality="high";
+  cv.width=dims[0];cv.height=dims[1];const surface=document.createElement("canvas");surface.width=dims[0];surface.height=dims[1];const g=surface.getContext("2d",{alpha:false});g.imageSmoothingQuality="high";
   output=new mb.Output({format:new mb.WebMOutputFormat(),target:new mb.BufferTarget()});
   const v=new mb.CanvasSource(surface,{codec,bitrate:o.videoRate,latencyMode:"quality",keyFrameInterval:2});output.addVideoTrack(v,{frameRate:fps});
   let audioSource=null;if(mixed){audioSource=new mb.AudioBufferSource({codec:"opus",bitrate:o.audioRate});output.addAudioTrack(audioSource);}
@@ -1817,12 +1817,12 @@ async function exportPrecise(o){
     draw();g.drawImage(cv,0,0,surface.width,surface.height);await v.add(i/fps,1/fps);encoded++;
     if(i%5===0||i===frames-1){$("#mbar").style.width=(15+80*encoded/frames)+"%";$("#mtxt").textContent="Rendu précis · "+encoded+" / "+frames+" images · "+fps+" i/s";await new Promise(r=>setTimeout(r,0));}
    }v.close();}
-  try{await Promise.all([videoTask(),audioTask()]);}catch(e){cancelled=cancelled||false;await output.cancel().catch(()=>{});throw e;}
+  const tasks=[videoTask(),audioTask()];try{await Promise.all(tasks);}catch(e){const wasCancelled=cancelled;cancelled=true;await output.cancel().catch(()=>{});await Promise.allSettled(tasks);cancelled=wasCancelled;throw e;}
   check();await output.finalize();check();const bytes=output.target.buffer;if(!bytes?.byteLength)throw Error("Fichier vide");
-  lastRenderReport={mode:"offline",fps,frames:encoded,missed:frames-encoded,duration:renderDur,elapsedSeconds:(performance.now()-started)/1000,codec};completed=true;
+  lastRenderReport={mode:"offline",fps,frames:encoded,missed:frames-encoded,duration:renderDur,renderWidth:dims[0],renderHeight:dims[1],nativeComposition:true,elapsedSeconds:(performance.now()-started)/1000,codec};completed=true;
   const blob=new Blob([bytes],{type:"video/webm"});offlineFrames=null;await saveOutput(blob,o.name+".webm",o.share);
  }catch(e){if(output&&!completed)await output.cancel().catch(()=>{});toast(cancelled?"Export annulé":"Rendu précis : "+e.message);}
- finally{offlineFrames=null;for(const x of inputs.values())try{x.dispose();}catch(_){}if(exporting===job)exporting=null;$("#modal").style.display="none";sel=savedSel;seek(savedTime);renderAll();draw();}
+ finally{offlineFrames=null;resize();for(const x of inputs.values())try{x.dispose();}catch(_){}if(exporting===job)exporting=null;$("#modal").style.display="none";sel=savedSel;seek(savedTime);renderAll();draw();}
 }
 function pcmWav(buffer){
  const channels=buffer.numberOfChannels,n=buffer.length,sr=buffer.sampleRate,bytes=n*channels*2,raw=new ArrayBuffer(44+bytes),v=new DataView(raw),str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
