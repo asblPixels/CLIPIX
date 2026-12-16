@@ -319,6 +319,74 @@ dialog{max-width:calc(100% - 24px)!important;max-height:calc(var(--app-height,10
  #voiceDialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;width:420px;padding:18px}#voiceDialog h2{margin-top:0;font-size:19px}#voiceDialog button{width:100%;margin:4px 0}.voiceAction{width:100%;margin:3px 0 10px}
  .recoveryPanel{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}.recoveryPanel h3{margin:0 0 8px;font-size:14px}.recoveryPanel #recoveryStatus{font-size:12px;overflow-wrap:anywhere}#startRecover{border-color:var(--acc)}#startOverlay{overflow-y:auto}#startRecover[hidden]{display:none!important}
 #audioAssist{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;width:460px;padding:18px}#audioAssist h2{margin-top:0;font-size:19px}#audioAssist>button{width:100%;margin:4px 0}#audioAssistResults{padding:9px;border:1px solid var(--line);border-radius:8px;font-size:12px}.silenceRow{display:flex;align-items:center;gap:8px;margin:4px 0}.silenceRow button{flex:1;text-align:left}.silenceRow small{color:var(--mute)}
+
+/* Workspace minimal: one optional side panel, no permanent secondary toolbars. */
+#app{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) 4px clamp(170px,28dvh,270px) 57px;grid-template-areas:"top" "view" "split" "tl" "tools"}
+body.libraryOpen #app,body.propsOpen #app{grid-template-columns:minmax(0,1fr) minmax(260px,28%);grid-template-areas:"top top" "view lib" "split split" "tl tl" "tools tools"}
+#lib,#inspector{grid-area:lib;display:none;border:0;border-left:1px solid var(--line);min-height:0;flex-direction:column}
+body.libraryOpen #lib{display:flex}body.propsOpen #inspector{display:flex}
+#closeLibrary,#hideInspector{display:inline-block}
+#topbar{gap:7px;padding:0 12px}
+#topbar #testBtn,#topbar #themeBtn,#topbar #bgcol,#topbar #redo{display:none}
+#mobileMenu{display:inline-block}
+#ratio{max-width:145px;font-size:12px}
+#tabs{justify-content:center;gap:8px;padding:3px 8px;border-top:1px solid var(--line);border-bottom:0}
+#tabs button{flex:0 1 98px;min-width:0;min-height:43px;white-space:nowrap;line-height:1.15}
+#tabs button span{font-size:11px}
+#view .panelTitle{height:30px}
+#view .panelTitle #safeBtn,#snapshotBtn,#compareBtn{display:none}
+#previewMenu{margin-left:auto}
+#tlbar{min-height:39px}
+#tlbar #dupBtn,#tlbar #fitTimeline,#tlbar #snapBtn,#tlbar #zoom,#tlbar>.txt{display:none}
+#editBtn{display:inline-block}
+#tlbar .sp{flex:1}
+#startOverlay{gap:9px}
+#startOverlay .startIcon,#startOverlay p{display:none}
+#startOverlay h2{font-size:20px}
+#startOverlay #startGuide{display:none}
+#startDemo{border:0;background:transparent;color:var(--mute)}
+#toolMenu,#previewOptions,#timelineOptions{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:18px;width:420px}
+#toolMenu h2,#previewOptions h2,#timelineOptions h2{margin:0 0 12px;font-size:18px}
+#toolMenuGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+#toolMenuGrid button{min-height:54px;display:flex;align-items:center;gap:8px;text-align:left}
+#toolMenuGrid svg{width:20px;height:20px;flex-shrink:0}
+#previewOptions>button,#timelineOptions>button,#toolMenuClose{display:block;width:100%;margin:6px 0;min-height:38px}
+#tabBody .hint{line-height:1.45}
+@media(max-width:820px),(max-width:1100px) and (max-height:500px){
+ #app,body.libraryOpen #app,body.propsOpen #app{grid-template-columns:minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) clamp(130px,28dvh,220px) 54px;grid-template-areas:"top" "view" "tl" "tools"}
+ #app{position:relative}
+ #lib,#inspector{position:absolute;z-index:12;left:0;right:0;bottom:54px;height:min(46%,350px);max-height:calc(100% - 98px);border:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 26px #0006;overflow:hidden}
+ #lib .panelTitle,#inspector .panelTitle{height:36px;padding:4px 10px}
+ #tabs{gap:1px;padding:2px 3px;justify-content:space-around}
+ #tabs button{flex:1 1 0;min-width:0;padding:3px 1px;min-height:43px}
+ #tabs button span{font-size:9px}
+ #tabs button svg{width:18px;height:18px}
+ #view .panelTitle{display:flex;height:26px}
+ #view .panelTitle>span{display:none}
+ #previewMenu{margin-left:auto;min-width:36px}
+ #topbar #ratio{max-width:none!important}
+ #topbar #undo{min-width:28px}
+ #tlbar{min-height:36px;justify-content:flex-start;gap:5px}
+ #tlbar button{min-height:32px;padding:4px 8px}
+ #tlbar .txt{display:inline;font-size:11px}
+ #tlbar #splitBtn .txt,#tlbar #delBtn .txt{display:inline}
+ #tlbar .sp{display:none}
+ #tlbar #timelineMenu{margin-left:auto}
+ #heads{width:42px}
+ #heads div{font-size:9px}
+ #startOverlay h2{font-size:17px}
+ #startOverlay #startImport{font-size:13px;min-height:40px}
+ #startOverlay #startDemo,#startOverlay #startRecover{font-size:12px;min-height:32px}
+ #ctrl{min-height:36px}
+ #ctrl .tc{font-size:11px}
+}
+@media(max-width:1100px) and (max-height:500px) and (orientation:landscape){
+ #app,body.libraryOpen #app,body.propsOpen #app{grid-template-columns:minmax(0,1fr);grid-template-rows:40px minmax(0,1fr) clamp(105px,34dvh,150px) 48px;grid-template-areas:"top" "view" "tl" "tools"}
+ #lib,#inspector{left:auto;width:min(42%,350px);right:0;bottom:48px;height:calc(100% - 90px);max-height:calc(100% - 90px)}
+ #tabs button{min-height:40px}
+ #view .panelTitle{display:none}
+}
+@media(max-width:360px){#tlbar button{padding:3px 5px}#tabs button span{font-size:8.5px}}
 </style>
 </head>
 <body>
@@ -340,13 +408,13 @@ dialog{max-width:calc(100% - 24px)!important;max-height:calc(var(--app-height,10
     <button class="primary" id="exportBtn">Exporter</button><button id="mobileMenu" title="Autres options" aria-label="Autres options">⋯</button>
   </header>
 
-  <nav id="tabs" aria-label="Bibliothèque"></nav>
+  <nav id="tabs" aria-label="Outils de montage"></nav>
   <aside id="lib">
-    <div id="tabBody"></div>
+    <div class="panelTitle libraryHeading"><span id="libraryTitle">Médias</span><button id="closeLibrary" aria-label="Fermer le panneau">✕</button></div><div id="tabBody"></div>
   </aside>
 
   <main id="view">
-    <div class="panelTitle"><span>Lecteur</span><button id="safeBtn" title="Afficher les repères de cadrage (aperçu uniquement)" aria-pressed="false">Repères</button><button id="snapshotBtn" title="Enregistrer une image de la composition" aria-label="Capturer une image">▣</button><button id="compareBtn" title="Afficher temporairement le rendu sans traitement couleur et FX" aria-pressed="false">Avant / Après</button></div><div id="stage"><canvas id="cv"></canvas><div id="safeFrame" hidden aria-hidden="true"><span>Zone centrale conseillée</span></div><div id="startOverlay" hidden><div class="startIcon">▷</div><h2>Créez votre première vidéo</h2><p>Importez un fichier et commencez à monter.</p><button class="primary" id="startImport">Importer des médias</button><button id="startDemo">Essayer un exemple</button><button id="startGuide">Guide de montage</button><button id="startRecover" hidden>Reprendre le dernier montage</button></div></div>
+    <div class="panelTitle"><span>Aperçu</span><button id="previewMenu" aria-label="Options de l’aperçu">⋯</button><button id="safeBtn" title="Afficher les repères de cadrage (aperçu uniquement)" aria-pressed="false">Repères</button><button id="snapshotBtn" title="Enregistrer une image de la composition" aria-label="Capturer une image">▣</button><button id="compareBtn" title="Afficher temporairement le rendu sans traitement couleur et FX" aria-pressed="false">Avant / Après</button></div><div id="stage"><canvas id="cv"></canvas><div id="safeFrame" hidden aria-hidden="true"><span>Zone centrale conseillée</span></div><div id="startOverlay" hidden><div class="startIcon">▷</div><h2>Créez votre première vidéo</h2><p>Importez un fichier et commencez à monter.</p><button class="primary" id="startImport">Importer des médias</button><button id="startDemo">Essayer un exemple</button><button id="startGuide">Guide de montage</button><button id="startRecover" hidden>Reprendre le dernier montage</button></div></div>
     <div id="ctrl">
       <button id="toStart" title="Début (Home)">⏮</button>
       <button id="playBtn" title="Lecture (Espace)">▶</button>
@@ -363,7 +431,7 @@ dialog{max-width:calc(100% - 24px)!important;max-height:calc(var(--app-height,10
     <div id="tlbar">
       <button id="splitBtn" title="Couper à la tête de lecture (S)">✂<span class="txt"> Couper</span></button>
       <button id="delBtn" title="Supprimer (Suppr)">🗑<span class="txt"> Supprimer</span></button>
-      <button id="editBtn" class="mobOnly" title="Réglages de l'élément">Réglages</button><button id="fitTimeline" title="Ajuster la timeline à la durée du montage">Ajuster</button><button id="snapBtn" aria-pressed="true" title="Aimant : aligner texte et audio">Aimant</button>
+      <button id="editBtn" title="Réglages de l'élément">Modifier</button><button id="timelineMenu" aria-label="Autres commandes de montage">⋯</button><button id="fitTimeline" title="Ajuster la timeline à la durée du montage">Ajuster</button><button id="snapBtn" aria-pressed="true" title="Aimant : aligner texte et audio">Aimant</button>
       <button id="dupBtn" title="Dupliquer (Ctrl+D)">⧉<span class="txt"> Dupliquer</span></button>
       <span class="sp"></span>
       <span class="txt" style="color:var(--mute)">Zoom</span>
@@ -384,7 +452,7 @@ dialog{max-width:calc(100% - 24px)!important;max-height:calc(var(--app-height,10
   </section>
 </div>
 
-<dialog id="mobileOptions"><h2>Options du projet</h2><button id="mobileHelp">Aide et démo</button><button id="mobileGuide">Guide de montage</button><button id="mobileTheme">Changer le thème</button><button id="mobileRename">Renommer le projet</button><label for="mobileBg">Couleur de fond</label><input id="mobileBg" type="color" value="#000000"><button id="mobileClose">Fermer</button></dialog><dialog id="projectDialog"><h2>Mon projet</h2><p class="hint">Enregistrez le montage et ses médias dans un seul fichier .clipix, puis rouvrez-le pour continuer.</p><div class="row"><button id="projectSave" class="primary">Enregistrer le projet</button></div><div class="row"><button id="projectOpen">Ouvrir un projet</button></div><p class="hint">Fichier local. Limite de 250 Mio de médias par projet.</p><section class="recoveryPanel"><h3>Copie de secours locale</h3><label><input id="recoveryEnable" type="checkbox"> Activer la sauvegarde automatique</label><p class="hint">Une copie du montage et des médias dans ce navigateur, jusqu’à 100 Mio. Elle ne remplace pas un fichier .clipix. Sur un appareil partagé, laissez cette option désactivée.</p><p id="recoveryStatus" role="status">Vérification du stockage…</p><div class="row"><button id="recoveryRestore" disabled>Restaurer la copie</button><button id="recoveryDelete" disabled>Effacer la copie</button></div></section><button id="projectClose">Fermer</button></dialog><dialog id="audioAssist"><h2>Assistant audio</h2><p class="hint">Analyse locale du passage sélectionné. Les réglages sont réversibles ; les fichiers originaux ne sont pas modifiés.</p><div id="audioAssistResults" role="status">Analyse en cours…</div><div class="row"><label>Niveau de crête cible</label><select id="peakTarget"><option value="-3">−3 dBFS</option><option value="-6" selected>−6 dBFS</option><option value="-12">−12 dBFS</option></select></div><button id="applyPeak" disabled>Normaliser le niveau</button><div class="row"><label>Seuil de silence (dBFS RMS)</label><select id="silenceThreshold"><option value="-35">−35 dBFS</option><option value="-45" selected>−45 dBFS</option><option value="-55">−55 dBFS</option></select></div><div class="row"><label>Durée minimale</label><select id="silenceMin"><option value=".3">0,3 s</option><option value=".6" selected>0,6 s</option><option value="1">1 s</option></select></div><button id="detectSilence" disabled>Repérer les silences</button><div id="silenceResults"></div><button id="removeSilence" hidden>Retirer les silences de la piste audio</button><button id="audioAssistClose">Fermer</button></dialog><dialog id="voiceDialog"><h2>Enregistrer une voix off</h2><p class="hint">La voix sera ajoutée à la tête de lecture. L’enregistrement est local. Utilisez un casque si vous écoutez le montage pendant l’enregistrement.</p><label><input id="voiceMonitor" type="checkbox"> Lire le montage pendant la prise</label><p id="voiceStatus" role="status">Prêt à enregistrer.</p><button id="voiceStart" class="primary">Démarrer le micro</button><button id="voiceStop" disabled>Terminer la prise</button><button id="voiceCancel">Annuler</button></dialog><dialog id="shareDialog"><h2>Votre vidéo est prête</h2><p id="shareStatus" class="hint" role="status"></p><button id="nativeShare" class="primary">Partager la vidéo</button><button id="shareDownload">Télécharger à nouveau</button><label for="shareCaption">Légende de publication</label><textarea id="shareCaption" rows="3" placeholder="Écrivez votre légende…"></textarea><button id="copyCaption">Copier la légende</button><div class="socialLinks"><button data-social="youtube">YouTube</button><button data-social="tiktok">TikTok</button><button data-social="instagram">Instagram</button><button data-social="facebook">Facebook</button></div><p class="hint">Les boutons ouvrent le réseau choisi. Sélectionnez le fichier téléchargé et confirmez la publication vous-même. Aucun compte n’est connecté à Clipix.</p><button id="shareClose">Terminer</button></dialog><div id="modal"><div class="box">
+<dialog id="toolMenu"><h2>Tous les outils</h2><div id="toolMenuGrid"></div><button id="toolMenuClose">Fermer</button></dialog><dialog id="previewOptions"><h2>Aperçu</h2><button id="optionSafe">Repères de cadrage</button><button id="optionSnapshot">Capturer une image</button><button id="optionCompare">Avant / Après</button><button id="optionFull">Plein écran</button><button id="previewClose">Fermer</button></dialog><dialog id="timelineOptions"><h2>Montage</h2><button id="optionDuplicate">Dupliquer</button><button id="optionFit">Ajuster la timeline</button><button id="optionSnap">Aimant</button><label for="optionZoom">Zoom timeline</label><input id="optionZoom" type="range" min="10" max="300" value="60"><button id="timelineClose">Fermer</button></dialog><dialog id="mobileOptions"><h2>Options du projet</h2><button id="mobileRedo">Rétablir</button><button id="mobilePreview">Options de l’aperçu</button><button id="mobileHelp">Aide et démo</button><button id="mobileGuide">Guide de montage</button><button id="mobileTheme">Changer le thème</button><button id="mobileRename">Renommer le projet</button><label for="mobileBg">Couleur de fond</label><input id="mobileBg" type="color" value="#000000"><button id="mobileClose">Fermer</button></dialog><dialog id="projectDialog"><h2>Mon projet</h2><p class="hint">Enregistrez le montage et ses médias dans un seul fichier .clipix, puis rouvrez-le pour continuer.</p><div class="row"><button id="projectSave" class="primary">Enregistrer le projet</button></div><div class="row"><button id="projectOpen">Ouvrir un projet</button></div><p class="hint">Fichier local. Limite de 250 Mio de médias par projet.</p><section class="recoveryPanel"><h3>Copie de secours locale</h3><label><input id="recoveryEnable" type="checkbox"> Activer la sauvegarde automatique</label><p class="hint">Une copie du montage et des médias dans ce navigateur, jusqu’à 100 Mio. Elle ne remplace pas un fichier .clipix. Sur un appareil partagé, laissez cette option désactivée.</p><p id="recoveryStatus" role="status">Vérification du stockage…</p><div class="row"><button id="recoveryRestore" disabled>Restaurer la copie</button><button id="recoveryDelete" disabled>Effacer la copie</button></div></section><button id="projectClose">Fermer</button></dialog><dialog id="audioAssist"><h2>Assistant audio</h2><p class="hint">Analyse locale du passage sélectionné. Les réglages sont réversibles ; les fichiers originaux ne sont pas modifiés.</p><div id="audioAssistResults" role="status">Analyse en cours…</div><div class="row"><label>Niveau de crête cible</label><select id="peakTarget"><option value="-3">−3 dBFS</option><option value="-6" selected>−6 dBFS</option><option value="-12">−12 dBFS</option></select></div><button id="applyPeak" disabled>Normaliser le niveau</button><div class="row"><label>Seuil de silence (dBFS RMS)</label><select id="silenceThreshold"><option value="-35">−35 dBFS</option><option value="-45" selected>−45 dBFS</option><option value="-55">−55 dBFS</option></select></div><div class="row"><label>Durée minimale</label><select id="silenceMin"><option value=".3">0,3 s</option><option value=".6" selected>0,6 s</option><option value="1">1 s</option></select></div><button id="detectSilence" disabled>Repérer les silences</button><div id="silenceResults"></div><button id="removeSilence" hidden>Retirer les silences de la piste audio</button><button id="audioAssistClose">Fermer</button></dialog><dialog id="voiceDialog"><h2>Enregistrer une voix off</h2><p class="hint">La voix sera ajoutée à la tête de lecture. L’enregistrement est local. Utilisez un casque si vous écoutez le montage pendant l’enregistrement.</p><label><input id="voiceMonitor" type="checkbox"> Lire le montage pendant la prise</label><p id="voiceStatus" role="status">Prêt à enregistrer.</p><button id="voiceStart" class="primary">Démarrer le micro</button><button id="voiceStop" disabled>Terminer la prise</button><button id="voiceCancel">Annuler</button></dialog><dialog id="shareDialog"><h2>Votre vidéo est prête</h2><p id="shareStatus" class="hint" role="status"></p><button id="nativeShare" class="primary">Partager la vidéo</button><button id="shareDownload">Télécharger à nouveau</button><label for="shareCaption">Légende de publication</label><textarea id="shareCaption" rows="3" placeholder="Écrivez votre légende…"></textarea><button id="copyCaption">Copier la légende</button><div class="socialLinks"><button data-social="youtube">YouTube</button><button data-social="tiktok">TikTok</button><button data-social="instagram">Instagram</button><button data-social="facebook">Facebook</button></div><p class="hint">Les boutons ouvrent le réseau choisi. Sélectionnez le fichier téléchargé et confirmez la publication vous-même. Aucun compte n’est connecté à Clipix.</p><button id="shareClose">Terminer</button></dialog><div id="modal"><div class="box">
   <h3 style="margin:0">Exportation en cours…</h3>
   <div class="hint" id="mtxt">La vidéo est lue une fois en temps réel pour être enregistrée. Ne changez pas d'onglet.</div>
   <div class="bar"><i id="mbar"></i></div>
@@ -1163,7 +1231,7 @@ window.addEventListener("pointerup", () => {
   const d = drag; drag = null;
   document.querySelectorAll(".dropmark").forEach(n => n.remove());
   if (d.mode === "seek"){ renderTimeline(); return; }
-  if (!d.moved){ renderTimeline(); if (d.k) openProps(); return; }
+  if (!d.moved){ renderTimeline(); if (d.k&&!isMobile()) openProps(); return; }
   if (d.k === "v" && d.mode === "move" && d.idx != null){
     const i = S.clips.indexOf(d.obj); S.clips.splice(i, 1); S.clips.splice(d.idx, 0, d.obj);
   }
@@ -1267,11 +1335,10 @@ ICONS.fx='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-widt
 ICONS.guide='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';ICONS.grade=ICONS.filter; ICONS.mix=ICONS.audio; ICONS.captions=ICONS.text; ICONS.stickers=ICONS.fx; ICONS.templates=ICONS.media;
 const TABS = [["media","Médias"],["text","Texte"],["captions","Sous-titres"],["stickers","Stickers"],["audio","Audio"],["filter","Filtres"],["trans","Transitions"],["fx","Effets"],["grade","Couleur"],["mix","Mixage"],["templates","Modèles"],["guide","Guide"]];
 let tab = "media";
-function setTab(k){if(!TABS.some(x=>x[0]===k)||exporting)return;if(tab!==k)mediaSearch="";tab=k;closeProps();renderTabs();renderLib();const active=$("#tabs").querySelector(".on");if(active){const n=$("#tabs");if(active.offsetLeft<n.scrollLeft||active.offsetLeft+active.offsetWidth>n.scrollLeft+n.clientWidth)n.scrollLeft=Math.max(0,active.offsetLeft-n.offsetLeft-10);}}
-function renderTabs(){
-  $("#tabs").innerHTML = TABS.map(([k,l])=>`<button data-t="${k}" aria-pressed="${tab===k}" class="${tab===k?"on":""}">${ICONS[k]}${l}</button>`).join("");
-}
-$("#tabs").onclick=e=>{const b=e.target.closest("button");if(b)setTab(b.dataset.t);};
+const SIMPLE_TABS=["media","audio","text","trans","fx"];
+function setTab(k){if(!TABS.some(x=>x[0]===k)||exporting)return;if(tab!==k)mediaSearch="";tab=k;closeProps();document.body.classList.add("libraryOpen");renderTabs();renderLib();}
+function renderTabs(){const primary=TABS.filter(([k])=>SIMPLE_TABS.includes(k)).sort((a,b)=>SIMPLE_TABS.indexOf(a[0])-SIMPLE_TABS.indexOf(b[0]));$("#tabs").innerHTML=primary.map(([k,l])=>`<button data-t="${k}" aria-pressed="${tab===k&&document.body.classList.contains("libraryOpen")}" class="${tab===k&&document.body.classList.contains("libraryOpen")?"on":""}">${ICONS[k]}<span>${k==="trans"?"Transitions":l}</span></button>`).join("")+`<button id="moreTools" aria-label="Tous les outils" class="${!SIMPLE_TABS.includes(tab)&&document.body.classList.contains("libraryOpen")?"on":""}"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>Plus</span></button>`;$("#libraryTitle").textContent=TABS.find(x=>x[0]===tab)?.[1]||"Outils";}
+$("#tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="moreTools"){openToolMenu();return;}if(b.dataset.t===tab&&document.body.classList.contains("libraryOpen")){closeLibrary();return;}setTab(b.dataset.t);};
 let mediaSearch="",mediaType="all";
 function mediaCard(m){
   return `<div class="media" draggable="true" data-m="${m.id}">${m.type === "audio" ? '<div class="ph">♪</div>' : `<img src="${m.thumb}" alt="">`}
@@ -1382,8 +1449,9 @@ function slider(key, label, min, max, step, val, unit = ""){
   return `<div class="row"><label>${label}<span id="v_${key}">${val}${unit}</span></label><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`;
 }
 const isMobile = () => matchMedia("(max-width:820px), (max-width:1100px) and (max-height:500px)").matches;
-function openProps(){ if (isMobile() && findSel()) document.body.classList.add("propsOpen"); }
-function closeProps(){ document.body.classList.remove("propsOpen"); }
+function closeLibrary(){document.body.classList.remove("libraryOpen");renderTabs();}
+function openProps(){if(findSel()){document.body.classList.remove("libraryOpen");document.body.classList.add("propsOpen");renderTabs();}}
+function closeProps(){document.body.classList.remove("propsOpen");}
 function renderProps(){
   const P = $("#props"), o = findSel();
   if (!o) closeProps();
@@ -1628,7 +1696,7 @@ document.addEventListener("drop", e => { if (!e.defaultPrevented && e.dataTransf
 // redimensionner la hauteur de la timeline
 $("#split").onpointerdown = e => {
   const app = $("#app"), y0 = e.clientY, h0 = $("#tl").offsetHeight;
-  const mv = ev => app.style.gridTemplateRows = `52px 57px minmax(0,1fr) 5px ${clamp(h0 - (ev.clientY - y0), 160, innerHeight - 280)}px`;
+  const mv = ev => app.style.gridTemplateRows = `48px minmax(0,1fr) 4px ${clamp(h0 - (ev.clientY - y0), 150, Math.max(150,innerHeight - 230))}px 57px`;
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
   addEventListener("pointermove", mv); addEventListener("pointerup", up);
 };
@@ -1705,7 +1773,7 @@ function updateCreatorUI(){
  const empty=!S.clips.length&&!S.overlays.length&&!S.texts.length&&!S.audios.length;
  $("#startOverlay").hidden=!empty;
  const o=findSel(),P=$("#props"),Q=$("#quickProps");$("#safeFrame").hidden=!safeVisible||empty;
- if(!o){Q.innerHTML='<button id="quickGuide">Guide de montage</button>';Q.querySelector("#quickGuide").onclick=()=>setTab("guide");return;}
+ document.body.classList.toggle("hasSelection",!!o);$("#editBtn").disabled=!o;$("#splitBtn").disabled=!o;$("#delBtn").disabled=!o;document.body.classList.toggle("hasContent",!empty);if(!o){Q.innerHTML='<button id="quickGuide">Guide de montage</button>';Q.querySelector("#quickGuide").onclick=()=>setTab("guide");return;}
  const k=sel.kind;
  Q.innerHTML=["v","o"].includes(k)?'<button data-quick="fit">'+(o.fit==="cover"?"Ajuster":"Remplir")+'</button><button data-quick="rotate">Pivoter 90°</button><button data-quick="color">Couleur</button><button data-quick="fx">Effets</button>':k==="a"?'<button data-quick="mix">Mixage</button><button data-quick="mute">Muet</button>':'<button data-quick="center">Centrer</button>';
  Q.querySelectorAll("button").forEach(b=>b.onclick=()=>{if(exporting)return;const x=b.dataset.quick;if(x==="color"||x==="fx"||x==="mix"){setTab(x==="color"?"grade":x);return;}commit();if(x==="fit")o.fit=o.fit==="cover"?"contain":"cover";if(x==="rotate")o.rotation=((o.rotation||0)+90+180)%360-180;if(x==="mute")o.mute=!o.mute;if(x==="center"){o.x=.5;o.y=.5;}renderAll();seek(T);});
@@ -1824,6 +1892,16 @@ if(window.visualViewport)window.visualViewport.addEventListener("resize",fitView
 function fitTrackRows(){const el=$("#tlwrap");if(isMobile()){el.style.setProperty("--h",Math.max(14,Math.min(38,Math.floor((el.clientHeight-26)/4)))+"px","important");}else el.style.removeProperty("--h");}
 if(window.ResizeObserver){new ResizeObserver(fitPreview).observe($("#stage"));new ResizeObserver(fitTrackRows).observe($("#tlwrap"));}
 window.addEventListener("resize",fitTrackRows);
+function openToolMenu(){if(exporting||projectBusy)return;const d=$("#toolMenu");$("#toolMenuGrid").innerHTML=TABS.filter(([k])=>!SIMPLE_TABS.includes(k)).map(([k,l])=>`<button data-tool="${k}">${ICONS[k]}${l}</button>`).join("");$("#toolMenuGrid").querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{d.close();setTab(b.dataset.tool);});d.showModal();}
+$("#closeLibrary").onclick=closeLibrary;$("#toolMenuClose").onclick=()=>$("#toolMenu").close();
+function openPreviewOptions(){$("#optionSafe").textContent=safeVisible?"Masquer les repères":"Repères de cadrage";$("#optionCompare").textContent=compareBefore?"Revenir au rendu final":"Avant / Après";$("#previewOptions").showModal();}
+$("#previewMenu").onclick=openPreviewOptions;$("#previewClose").onclick=()=>$("#previewOptions").close();
+for(const [a,b] of [["optionSafe","safeBtn"],["optionSnapshot","snapshotBtn"],["optionCompare","compareBtn"],["optionFull","fsBtn"]])$("#"+a).onclick=()=>{$("#previewOptions").close();$("#"+b).click();};
+$("#timelineMenu").onclick=()=>{$("#optionZoom").value=$("#zoom").value;$("#optionSnap").textContent=snapEnabled?"Aimant : actif":"Aimant : inactif";$("#optionDuplicate").disabled=!findSel();$("#timelineOptions").showModal();};
+$("#timelineClose").onclick=()=>$("#timelineOptions").close();
+for(const [a,b] of [["optionDuplicate","dupBtn"],["optionFit","fitTimeline"],["optionSnap","snapBtn"]])$("#"+a).onclick=()=>{$("#timelineOptions").close();$("#"+b).click();};
+$("#optionZoom").oninput=e=>{$("#zoom").value=e.target.value;$("#zoom").dispatchEvent(new Event("input"));};
+$("#mobileRedo").onclick=()=>{$("#mobileOptions").close();redo();};$("#mobilePreview").onclick=()=>{$("#mobileOptions").close();openPreviewOptions();};
 resize(); renderTabs(); renderAll();fitViewport();fitTrackRows();
 </script>
 </body>
