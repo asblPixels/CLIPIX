@@ -650,6 +650,15 @@ function addMedia(id, atIndex){
   }
   syncEls(); renderAll();if(m.type==="audio")computeWave(m); if(sel.kind==="v"&&!playing){const c=findSel();seek(layout().starts.get(c.id));}
 }
+async function freezeSelectedFrame(){
+ if(exporting||projectBusy||visualDraft)return toast("Validez les réglages en cours.");
+ const cur=clipAt(T),c=findSel();if(!cur||sel?.kind!=="v"||cur.c!==c||media[c.media]?.type!=="video")return toast("Placez la tête de lecture sur le clip vidéo sélectionné.");
+ pause();const e=els[c.id]?.el;if(!e)return;const at=T,id=c.id,sourceTime=clamp(c.in+(at-cur.s)*c.speed,c.in,Math.max(c.in,c.out-.001));
+ projectBusy=true;try{e.currentTime=sourceTime;if(!await waitForFrame(e,4000))throw Error("Image source indisponible");const surface=document.createElement("canvas");surface.width=e.videoWidth;surface.height=e.videoHeight;if(!surface.width||!surface.height)throw Error("Image source vide");surface.getContext("2d").drawImage(e,0,0);const blob=await new Promise(resolve=>surface.toBlob(resolve,"image/png"));if(!blob)throw Error("Capture impossible");
+ const m={id:uid(),type:"image",name:"Arrêt sur image "+fmt(at)+".png",url:URL.createObjectURL(blob),duration:3,thumb:""};try{await probe(m);}catch(err){URL.revokeObjectURL(m.url);throw err;}if(findSel()?.id!==id||Math.abs(T-at)>.01){URL.revokeObjectURL(m.url);throw Error("Sélection modifiée");}
+ commit();media[m.id]=m;const still={...JSON.parse(JSON.stringify(c)),id:uid(),media:m.id,in:0,out:3,speed:1,mute:true,trans:"none",videoFadeIn:0,videoFadeOut:0,kb:false};delete still.keys;delete still.motion;const index=S.clips.indexOf(c);S.clips.splice(index+1,0,still);sel={kind:"v",id:still.id};syncEls();renderAll();seek(layout().starts.get(still.id));toast("Arrêt sur image ajouté après le clip");
+ }catch(err){toast(err.message);}finally{projectBusy=false;}
+}
 function addOverlay(id,at=T){const m=media[id];if(!m||m.type==="audio"||exporting)return;commit();const c={id:uid(),media:id,at:Math.max(0,at),in:0,out:m.duration,speed:1,volume:1,fit:"contain",zoom:.42,panX:26,panY:26,opacity:1,filter:"Aucun",f:{...FILTERS.Aucun},trans:"none",kb:false,mute:true};S.overlays.push(c);sel={kind:"o",id:c.id};syncEls();renderAll();seek(c.at);openProps();toast("Incrustation ajoutée");}
 function addText(p){
   if(exporting||projectBusy)return;commit();
@@ -1601,7 +1610,7 @@ function renderProps(){
       ${slider("f.s", "Saturation", 0, 300, 1, o.f.s, "%")}${slider("f.hue", "Teinte", -180, 180, 1, o.f.hue, "°")}
       ${slider("f.sp", "Sépia", 0, 100, 1, o.f.sp, "%")}${slider("f.blur", "Flou", 0, 10, .5, o.f.blur, "px")}
       <button id="resetF" style="width:100%">Réinitialiser</button></div>`;
-    P.querySelector("[data-s=fit]").value = o.fit;
+    P.querySelector("[data-s=fit]").value = o.fit;if(sel.kind==="v"&&m.type==="video"){const freeze=document.createElement("button");freeze.textContent="Arrêt sur image (3 s)";freeze.id="freezeFrame";freeze.onclick=freezeSelectedFrame;P.append(freeze);}
     P.insertAdjacentHTML("beforeend",trimControls(o,m)+(m.type==="video"?'<div class="sec"><h3>Audio du clip</h3>'+slider("fadeIn","Fondu entrée",0,5,.1,o.fadeIn||0," s")+slider("fadeOut","Fondu sortie",0,5,.1,o.fadeOut||0," s")+'<details class="sec"><summary>Rampe de vitesse (segmentée)</summary><label>Vitesse initiale × <input id="rampFrom" type="number" min=".25" max="4" step=".25" value=".5"></label><label>Vitesse finale × <input id="rampTo" type="number" min=".25" max="4" step=".25" value="2"></label><button id="rampApply">Appliquer la rampe</button><p class="hint">Crée des segments successifs ; annulation en une opération.</p></details><button id="freezeFrame" style="width:100%">Arrêt sur image (3 s)</button><button id="detachAudio" style="width:100%">Détacher le son</button></div>':''));
     P.insertAdjacentHTML("beforeend",`<div class="sec"><h3>Fondus vidéo</h3><p class="hint">Les coins supérieurs du clip règlent aussi ces fondus.</p><div class="row"><label for="videoFadeIn">Entrée (s)</label><input id="videoFadeIn" type="number" min="0" max="${clipDur(o)}" step=".1" value="${clipFadeDurations(o)[0].toFixed(2)}"></div><div class="row"><label for="videoFadeOut">Sortie (s)</label><input id="videoFadeOut" type="number" min="0" max="${clipDur(o)}" step=".1" value="${clipFadeDurations(o)[1].toFixed(2)}"></div><button id="applyVideoFades">Appliquer</button><button id="resetVideoFades">Sans fondu</button></div>`);
     P.insertAdjacentHTML("beforeend",motionControls(o));P.insertAdjacentHTML("beforeend",keyframeControls(o));
