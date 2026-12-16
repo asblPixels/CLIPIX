@@ -1132,7 +1132,7 @@ function draw(){
   for(const c of S.overlays)if(T>=c.at&&T<c.at+clipDur(c))drawClip(c,c.at,clipDur(c),(c.opacity??1)*clipFadeAlpha(c,T-c.at));
   for (const x of S.texts) if (T >= x.start && T < x.start + x.dur) drawText(x);
   if (!exporting && !playing && sel && sel.kind === "t"){ const x = findSel(); if (x && T >= x.start && T < x.start + x.dur && x._box){
-    ctx.save(); ctx.strokeStyle = "#ffb020"; ctx.setLineDash([10,6]); ctx.lineWidth = 3; const b = x._box; ctx.strokeRect(b.x, b.y, b.w, b.h);ctx.setLineDash([]);const u=8*cv.width/Math.max(1,cv.getBoundingClientRect().width);ctx.fillStyle="#fff";for(const [x,y] of textHandles(b)){ctx.fillRect(x-u/2,y-u/2,u,u);ctx.strokeRect(x-u/2,y-u/2,u,u);}if(cvDrag?.moved&&!cvDrag.corner){ctx.strokeStyle="#65e6ef";ctx.lineWidth=2;if(x.x===.5){ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();}if(x.y===.5){ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();}}ctx.restore(); } }
+    ctx.save(); ctx.strokeStyle = "#ffb020"; ctx.setLineDash([10,6]); ctx.lineWidth = 3; const b = x._box; ctx.strokeRect(b.x, b.y, b.w, b.h);ctx.setLineDash([]);const u=8*cv.width/Math.max(1,cv.getBoundingClientRect().width);ctx.fillStyle="#fff";for(const [x,y] of textHandles(b)){ctx.fillRect(x-u/2,y-u/2,u,u);ctx.strokeRect(x-u/2,y-u/2,u,u);}const [rx,ry]=textRotateHandle(b);ctx.beginPath();ctx.moveTo(rx,b.y);ctx.lineTo(rx,ry);ctx.stroke();ctx.beginPath();ctx.arc(rx,ry,u*.65,0,Math.PI*2);ctx.fill();ctx.stroke();if(cvDrag?.moved&&!cvDrag.corner&&!cvDrag.rotate){ctx.strokeStyle="#65e6ef";ctx.lineWidth=2;if(x.x===.5){ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();}if(x.y===.5){ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();}}ctx.restore(); } }
 }
 function drawText(x){
   const W = cv.width, H = cv.height, p = T - x.start, rest = x.start + x.dur - T;
@@ -1152,7 +1152,7 @@ function drawText(x){
   ctx.font = `${x.bold ? "bold " : ""}${fs}px "${x.font}", sans-serif`;
   ctx.textAlign = x.align; ctx.textBaseline = "middle";
   const cx = x.x * W + dx, cy = x.y * H + dy;
-  ctx.translate(cx, cy); ctx.scale(sc, sc);
+  ctx.translate(cx, cy); ctx.rotate((x.rotation||0)*Math.PI/180);ctx.scale(sc, sc);
   const lh = fs * 1.15, full = x.text.split("\n");
   const tw = Math.max(...full.map(l => ctx.measureText(l).width), 10);
   const th = lh * full.length;
@@ -1165,7 +1165,7 @@ function drawText(x){
     ctx.fillStyle = x.color; ctx.fillText(l, 0, ly);
   });
   ctx.restore();
-  x._box = { x: cx + bx - 10, y: cy - th / 2 - 10, w: tw + 20, h: th + 20 };   // zone cliquable (non sauvegardée)
+  const angle=(x.rotation||0)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);const corners=[[bx-10,-th/2-10],[bx+tw+10,-th/2-10],[bx-10,th/2+10],[bx+tw+10,th/2+10]].map(([a,b])=>[cx+sc*(a*cs-b*sn),cy+sc*(a*sn+b*cs)]);const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);x._box={x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};   // zone cliquable (non sauvegardée)
 }
 const easeOut = q => 1 - Math.pow(1 - q, 3);
 function roundRect(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -1394,27 +1394,28 @@ function dupSel(){
 /* ---------- Déplacer un texte directement dans l'aperçu ---------- */
 let cvDrag = null;
 function textHandles(b){return [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]];}
+function textRotateHandle(b){return [b.x+b.w/2,b.y-26*cv.width/Math.max(1,cv.getBoundingClientRect().width)];}
 function canvasPoint(ev){const r=cv.getBoundingClientRect();return [(ev.clientX-r.left)*cv.width/r.width,(ev.clientY-r.top)*cv.height/r.height];}
 cv.addEventListener("pointerdown",ev=>{
  if(exporting||projectBusy||ev.button!==0)return;
  const [px,py]=canvasPoint(ev),r=cv.getBoundingClientRect(),tol=18*cv.width/r.width;
  const selected=sel?.kind==="t"?findSel():null;
  const visible=x=>x&&T>=x.start&&T<x.start+x.dur&&x._box;
- const corner=visible(selected)&&textHandles(selected._box).find(([x,y])=>Math.hypot(px-x,py-y)<=tol);
- const hit=corner?selected:[...S.texts].reverse().find(x=>visible(x)&&px>=x._box.x&&px<=x._box.x+x._box.w&&py>=x._box.y&&py<=x._box.y+x._box.h);
+ const rotate=visible(selected)&&Math.hypot(px-textRotateHandle(selected._box)[0],py-textRotateHandle(selected._box)[1])<=tol;const corner=!rotate&&visible(selected)&&textHandles(selected._box).find(([x,y])=>Math.hypot(px-x,py-y)<=tol);
+ const hit=corner||rotate?selected:[...S.texts].reverse().find(x=>visible(x)&&px>=x._box.x&&px<=x._box.x+x._box.w&&py>=x._box.y&&py<=x._box.y+x._box.h);
  if(!hit)return;pause();sel={kind:"t",id:hit.id};renderProps();renderTimeline();
- cvDrag={x:hit,px,py,ox:hit.x,oy:hit.y,size:hit.size,corner:!!corner,moved:false,pointerId:ev.pointerId,snap:JSON.stringify(S),draft:!!visualDraft};
+ cvDrag={x:hit,px,py,ox:hit.x,oy:hit.y,size:hit.size,rotation:hit.rotation||0,rotate:!!rotate,corner:!!corner,moved:false,pointerId:ev.pointerId,snap:JSON.stringify(S),draft:!!visualDraft};
  cv.setPointerCapture(ev.pointerId);ev.preventDefault();invalidatePreview();draw();
 });
 cv.addEventListener("pointermove",ev=>{
  if(!cvDrag||cvDrag.pointerId!==ev.pointerId)return;const d=cvDrag,[px,py]=canvasPoint(ev);
  if(!d.moved&&Math.hypot(px-d.px,py-d.py)<3)return;d.moved=true;
- if(d.corner){const cx=d.ox*cv.width,cy=d.oy*cv.height;d.x.size=Math.round(clamp(d.size*Math.hypot(px-cx,py-cy)/Math.max(1,Math.hypot(d.px-cx,d.py-cy)),16,260));}
+ if(d.rotate){const cx=d.ox*cv.width,cy=d.oy*cv.height;let a=d.rotation+(Math.atan2(py-cy,px-cx)-Math.atan2(d.py-cy,d.px-cx))*180/Math.PI;a=((a+180)%360+360)%360-180;const snap=Math.round(a/15)*15;d.x.rotation=Math.round(Math.abs(a-snap)<3?snap:a);}else if(d.corner){const cx=d.ox*cv.width,cy=d.oy*cv.height;d.x.size=Math.round(clamp(d.size*Math.hypot(px-cx,py-cy)/Math.max(1,Math.hypot(d.px-cx,d.py-cy)),16,260));}
  else{let nx=d.ox+(px-d.px)/cv.width,ny=d.oy+(py-d.py)/cv.height;if(Math.abs(nx-.5)<.015)nx=.5;if(Math.abs(ny-.5)<.015)ny=.5;d.x.x=clamp(nx,0,1);d.x.y=clamp(ny,0,1);}
  invalidatePreview();draw();
 });
 cv.addEventListener("pointerup",ev=>{if(!cvDrag||cvDrag.pointerId!==ev.pointerId)return;const d=cvDrag;cvDrag=null;if(d.moved&&!d.draft){past.push(d.snap);if(past.length>100)past.shift();future=[];}renderProps();renderTimeline();invalidatePreview();draw();});
-cv.addEventListener("pointercancel",()=>{if(!cvDrag)return;const d=cvDrag;cvDrag=null;Object.assign(d.x,{x:d.ox,y:d.oy,size:d.size});renderProps();invalidatePreview();draw();});
+cv.addEventListener("pointercancel",()=>{if(!cvDrag)return;const d=cvDrag;cvDrag=null;Object.assign(d.x,{x:d.ox,y:d.oy,size:d.size,rotation:d.rotation});renderProps();invalidatePreview();draw();});
 
 /* =========================================================
    8. PANNEAU DE GAUCHE (Médias, Texte, Audio, Filtres, Transitions)
@@ -1580,7 +1581,7 @@ function renderProps(){
     P.innerHTML = `<h3>Texte</h3>
       <div class="row"><label for="timelineTextEdit">Contenu du texte</label><textarea id="timelineTextEdit" data-t="text" rows="3" aria-label="Modifier le texte sélectionné">${esc(o.text)}</textarea></div>
       <div class="row"><label>Police</label><select data-s="font">${FONTS.map(f => `<option ${f === o.font ? "selected" : ""}>${f}</option>`).join("")}</select></div>
-      ${slider("size", "Taille", 16, 260, 1, o.size, "px")}
+      ${slider("size", "Taille", 16, 260, 1, o.size, "px")}${slider("rotation","Rotation",-180,180,1,o.rotation||0,"°")}<div class="row"><label><input type="checkbox" data-c="bold" ${o.bold?"checked":""}> Gras</label></div>
       <div class="row2 row"><div><label>Couleur</label><input type="color" data-col="color" value="${o.color}"></div>
         <div><label>Contour</label><input type="color" data-col="stroke" value="${o.stroke || "#000000"}"></div></div>
       ${slider("sw", "Épaisseur du contour", 0, 15, 1, o.sw, "px")}
@@ -2004,7 +2005,7 @@ function cleanProjectState(s,bank,luts){
  if(Array.isArray(x.fx))c.fx=x.fx.slice(0,24).filter(e=>e&&Object.hasOwn(FX_MODULES,e.id)).map(e=>({id:e.id,amount:safeNum(e.amount,50,0,100),on:!!e.on}));
  if(Array.isArray(x.keys)){c.keys=x.keys.slice(0,100).filter(k=>k&&Number.isFinite(k.t)&&k.t>=0&&k.t<=max).map(k=>({t:k.t,zoom:safeNum(k.zoom,1,.1,3),x:safeNum(k.x,0,-100,100),y:safeNum(k.y,0,-100,100),rotation:safeNum(k.rotation,0,-180,180),ease:safeChoice(k.ease,["smooth","linear","hold"],"smooth")})).sort((a,b)=>a.t-b.t);}
  if(x.motion)c.motion={endZoom:safeNum(x.motion.endZoom,1,.5,3),endX:safeNum(x.motion.endX,0,-100,100),endY:safeNum(x.motion.endY,0,-100,100),endRotation:safeNum(x.motion.endRotation,0,-180,180),ease:safeChoice(x.motion.ease,["smooth","linear"],"smooth")};normalizeClipFades(c);return c;}
- const state={ratio:s.ratio,bg:safeColor(s.bg,"#000000"),clips:list("clips").map(x=>av(x,"v")),overlays:list("overlays").map(x=>av(x,"o")),audios:list("audios").map(x=>av(x,"a")),texts:list("texts").map(x=>({id:takeId(x.id),text:safeText(x.text,"Texte",5000),start:safeNum(x.start,0,0,36000),dur:safeNum(x.dur,3,.05,3600),x:safeNum(x.x,.5,0,1),y:safeNum(x.y,.5,0,1),size:safeNum(x.size,70,16,260),color:safeColor(x.color,"#ffffff"),stroke:safeColor(x.stroke,"#000000"),sw:safeNum(x.sw,0,0,15),bg:x.bg?safeColor(x.bg,""):"",font:safeChoice(x.font,FONTS,"Verdana"),anim:safeChoice(x.anim,Object.keys(ANIMS),"none"),glow:!!x.glow,bold:!!x.bold,caption:!!x.caption,align:safeChoice(x.align,["left","center","right"],"center")}))};
+ const state={ratio:s.ratio,bg:safeColor(s.bg,"#000000"),clips:list("clips").map(x=>av(x,"v")),overlays:list("overlays").map(x=>av(x,"o")),audios:list("audios").map(x=>av(x,"a")),texts:list("texts").map(x=>({id:takeId(x.id),text:safeText(x.text,"Texte",5000),start:safeNum(x.start,0,0,36000),dur:safeNum(x.dur,3,.05,3600),x:safeNum(x.x,.5,0,1),y:safeNum(x.y,.5,0,1),size:safeNum(x.size,70,16,260),rotation:safeNum(x.rotation,0,-180,180),color:safeColor(x.color,"#ffffff"),stroke:safeColor(x.stroke,"#000000"),sw:safeNum(x.sw,0,0,15),bg:x.bg?safeColor(x.bg,""):"",font:safeChoice(x.font,FONTS,"Verdana"),anim:safeChoice(x.anim,Object.keys(ANIMS),"none"),glow:!!x.glow,bold:!!x.bold,caption:!!x.caption,align:safeChoice(x.align,["left","center","right"],"center")}))};
  if(state.clips.reduce((a,c)=>a+clipDur(c),0)>36000)throw Error("Timeline trop longue");return state;
 }
 async function projectArchive(maxBytes=PROJECT_LIMIT){
