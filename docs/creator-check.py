@@ -352,6 +352,25 @@ with sync_playwright() as p:
     page.locator("#recoveryDelete").click()
     page.wait_for_function("!recoveryEntry")
     page.locator("#projectClose").click()
+    # Verify real pixel changes for every effect on the same textured source.
+    changes=page.evaluate("""() => {
+      const W=160,H=90,results={};for(const [id,m] of Object.entries(FX_MODULES)){
+        fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;
+        const g=fxCtx,im=g.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=4*(y*W+x);im.data[i]=(x*7+y*3)%256;im.data[i+1]=(y*9+x)%256;im.data[i+2]=(x*3+y*5)%256;im.data[i+3]=255;}g.putImageData(im,0,0);
+        g.save();try{m.run(g,W,H,.63,.85);}finally{g.restore();}
+        const out=g.getImageData(0,0,W,H).data;let n=0;for(let i=0;i<out.length;i+=4)if(Math.abs(out[i]-im.data[i])+Math.abs(out[i+1]-im.data[i+1])+Math.abs(out[i+2]-im.data[i+2])>3)n++;results[id]=n;
+      }return results;
+    }""")
+    print("FX pixel changes:",changes,flush=True)
+    assert all(v>0 for v in changes.values()),changes
+    page.evaluate("sel=null;seek(.3);setTab('fx')")
+    assert page.evaluate("!!fxSelection()")
+    page.locator("[data-fxadd=letterbox]").click()
+    assert page.evaluate("findSel().fx.some(e=>e.id==='letterbox'&&e.on)")
+    page.locator("[data-fxadd=letterbox]").click()
+    assert page.evaluate("findSel().fx.filter(e=>e.id==='letterbox').length===1")
+    assert page.locator("[data-fxadd=letterbox] img").count()==1
+    capture("22-fx-easy.png")
     if errors: raise RuntimeError("JS page errors: "+" | ".join(errors[:10]))
     browser.close()
     print("Creator Studio UI, filter/FX/grade/audio and WAV browser checks passed.")
