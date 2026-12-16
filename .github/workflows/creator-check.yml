@@ -5,6 +5,7 @@ on:
     paths:
       - index.html
       - docs/creator-check.py
+      - docs/render-check.py
       - .github/workflows/creator-check.yml
   pull_request:
     branches: [feature/clipix-creator-ui, release/android-pro-studio, main]
@@ -16,7 +17,7 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
