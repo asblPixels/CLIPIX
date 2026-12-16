@@ -94,7 +94,7 @@ with sync_playwright() as p:
     page.mouse.down()
     page.mouse.move(handle["x"]+handle["width"]/2-30,handle["y"]+handle["height"]/2,steps=6)
     page.mouse.up()
-    assert page.evaluate("findSel().out")<initial-.4
+    assert page.evaluate("findSel().out")<initial-.4,(initial,page.evaluate("findSel().out"))
     handle=clip.locator(".h.r").bounding_box()
     page.mouse.move(handle["x"]+handle["width"]/2,handle["y"]+handle["height"]/2)
     page.mouse.down()
@@ -109,7 +109,7 @@ with sync_playwright() as p:
         page.mouse.up()
     assert page.evaluate("findSel().videoFadeIn>.7&&findSel().videoFadeOut>.7")
     capture("20-fade-handles.png")
-    page.evaluate("""() => {const c=findSel();if(Math.abs(clipFadeAlpha(c,c.videoFadeIn/2)-.5)>.01)throw Error("Fade curve");seek(0);draw();const p=ctx.getImageData(cv.width/2,cv.height/2,1,1).data;if(p[0]+p[1]+p[2]>3)throw Error("Intro not black");}""")
+    page.evaluate("""() => {const c=findSel();if(Math.abs(clipFadeAlpha(c,c.videoFadeIn/2)-.5)>.01)throw Error("Fade curve");const texts=S.texts;S.texts=[];seek(0);draw();const p=ctx.getImageData(cv.width/2,cv.height/2,1,1).data;S.texts=texts;if(p[0]+p[1]+p[2]>3)throw Error("Intro not black");}""")
     page.locator("#timelineMenu").click()
     page.locator("#optionCopy").click()
     page.evaluate("seek(totalDur())")
@@ -195,7 +195,7 @@ with sync_playwright() as p:
     assert page.locator(".brandMark svg").count()==1
     page.wait_for_function("Object.values(media).some(m=>m.type==='audio'&&m.peaks?.length)",timeout=30000)
     assert page.locator("#trA .waveform").count()>0
-    page.evaluate("closeLibrary();closeProps()")
+    page.evaluate("closeLibrary();closeProps();sel=null;renderAll()")
     page.locator("#trV .joinTransition").first.click()
     assert page.locator("#transitionGroup").is_visible()
     page.locator("#transitionGroup").select_option("Caméra")
