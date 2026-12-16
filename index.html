@@ -480,7 +480,7 @@ body.libraryOpen #lib{display:flex}body.propsOpen #inspector{display:flex}
 <h2 style="margin-top:0">Exporter le projet</h2>
 <div class="exportPresets"><button data-deliver-preset="standard">Standard</button><button data-deliver-preset="social">Réseaux</button><button data-deliver-preset="high">Haute qualité</button><button data-deliver-preset="sound">Audio WAV</button><button data-deliver-preset="reels">Reels / TikTok</button><button data-deliver-preset="youtube">YouTube</button></div><div class="row"><label for="deliverMode">Type de sortie</label><select id="deliverMode"><option value="video">Vidéo et audio</option><option value="silent">Vidéo sans audio</option><option value="audio">Audio uniquement</option><option value="wav">WAV PCM 16 bits</option></select></div>
 <div class="row" id="deliverCodecRow"><label for="deliverCodec">Format disponible</label><select id="deliverCodec"></select></div>
-<div id="deliverVideo"><div class="row"><label for="deliverSize">Résolution</label><select id="deliverSize"><option value="native">Originale du projet</option><option value="360">360p (petit fichier)</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p / mise à l'échelle</option></select></div><div class="row"><label for="deliverFps">Images/s (cible)</label><select id="deliverFps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></div><div class="row"><label for="deliverRate">Débit vidéo cible</label><select id="deliverRate"><option value="2">2 Mbit/s</option><option value="5">5 Mbit/s</option><option value="8" selected>8 Mbit/s</option><option value="12">12 Mbit/s</option><option value="16">16 Mbit/s</option><option value="32">32 Mbit/s</option><option value="50">50 Mbit/s</option></select></div></div>
+<div id="deliverVideo"><div class="row"><label for="deliverEngine">Moteur de rendu</label><select id="deliverEngine"><option value="realtime">Temps réel — compatible</option><option value="offline">Précis — image par image</option></select></div><div class="row"><label for="deliverSize">Résolution</label><select id="deliverSize"><option value="native">Originale du projet</option><option value="360">360p (petit fichier)</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p / mise à l'échelle</option></select></div><div class="row"><label for="deliverFps">Images/s (cible)</label><select id="deliverFps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></div><div class="row"><label for="deliverRate">Débit vidéo cible</label><select id="deliverRate"><option value="2">2 Mbit/s</option><option value="5">5 Mbit/s</option><option value="8" selected>8 Mbit/s</option><option value="12">12 Mbit/s</option><option value="16">16 Mbit/s</option><option value="32">32 Mbit/s</option><option value="50">50 Mbit/s</option></select></div></div>
 <div class="row" id="deliverAudio"><label for="deliverAudioRate">Débit audio cible</label><select id="deliverAudioRate"><option value="96">96 kbit/s</option><option value="128">128 kbit/s</option><option value="192" selected>192 kbit/s</option><option value="256">256 kbit/s</option><option value="320">320 kbit/s</option></select></div>
 <div class="row" id="deliverWav" hidden><label for="deliverSample">Fréquence WAV</label><select id="deliverSample"><option>44100</option><option selected>48000</option></select></div>
 <div class="row"><label><input id="deliverShare" type="checkbox" checked> Proposer le partage après l’export vidéo</label></div><div class="row"><label for="deliverName">Nom du fichier</label><input id="deliverName" type="text" value="clipix"></div>
@@ -495,6 +495,7 @@ body.libraryOpen #lib{display:flex}body.propsOpen #inspector{display:flex}
   <button id="closeTest">Fermer</button>
 </dialog>
 
+<!-- CLIPIX_MEDIA_BUNDLE -->
 <script>
 "use strict";
 /* =========================================================
@@ -809,8 +810,8 @@ function keyClipStart(c){return S.overlays.includes(c)?c.at:layout().starts.get(
 function keySourceTime(c){return clamp(c.in+(T-keyClipStart(c))*c.speed,c.in,c.out);}
 function drawClipBase(c, s, d, alpha, offX, scale, target=ctx){
   const e = els[c.id], m = media[c.media]; if (!e || !m) return;
-  const src = e.el;
-  const sw = e.img ? m.w : src.videoWidth, sh = e.img ? m.h : src.videoHeight;
+  const offline=offlineFrames?.get(c.id),src=offline||e.el;
+  const sw=offline?src.width:e.img?m.w:src.videoWidth,sh=offline?src.height:e.img?m.h:src.videoHeight;
   if (!sw || !sh) return;
   const W = cv.width, H = cv.height;
   let k = c.fit === "cover" ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
@@ -985,7 +986,7 @@ function drawClip(c,s,d,alpha=1,offX=0,scale=1){
   if(compareBefore&&!exporting&&!c.keyEnabled&&(!c.mask||c.mask==="none"))return drawClipBase({...c,f:FILTERS.Aucun},s,d,alpha,offX,scale);
   const active=(c.fx||[]).filter(e=>e.on&&e.amount>0&&Object.hasOwn(FX_MODULES,e.id));
   if(!active.length&&!gradeActive(c)&&!c.keyEnabled&&(!c.mask||c.mask==="none"))return drawClipBase(c,s,d,alpha,offX,scale);
-  const el=els[c.id], m=media[c.media];if(!el||!m||(!el.img&&(!el.el.videoWidth||el.el.readyState<2)))return;
+  const el=els[c.id], m=media[c.media];if(!el||!m||(!el.img&&!offlineFrames?.has(c.id)&&(!el.el.videoWidth||el.el.readyState<2)))return;
   const W=cv.width,H=cv.height;
   if(fxCanvas.width!==W||fxCanvas.height!==H){fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;}
   fxCtx.setTransform(1,0,0,1,0,0);fxCtx.clearRect(0,0,W,H);
@@ -1642,15 +1643,16 @@ function deliverOptions(mode){return (deliverFormats[mode]||[]).filter(([mime])=
 function deliverDimensions(size,W=cv.width,H=cv.height){if(size==="native")return [W,H];const n=Number(size),scale=n/Math.min(W,H);return [Math.max(2,Math.round(W*scale/2)*2),Math.max(2,Math.round(H*scale/2)*2)];}
 function deliverRefresh(){
  const mode=$("#deliverMode").value,codec=$("#deliverCodec"),prev=codec.value;codec.innerHTML=deliverOptions(mode).map(([v,n])=>'<option value="'+esc(v)+'">'+esc(n)+'</option>').join("");if([...codec.options].some(o=>o.value===prev))codec.value=prev;
- const video=mode==="video"||mode==="silent";$("#deliverVideo").hidden=!video;$("#deliverCodecRow").hidden=mode==="wav";$("#deliverAudio").hidden=mode==="silent"||mode==="wav";$("#deliverWav").hidden=mode!=="wav";
+ const video=mode==="video"||mode==="silent";const engine=$("#deliverEngine"),available=!!window.ClipixMedia&&!!window.VideoEncoder&&!!window.VideoDecoder;engine.options[1].disabled=!available;if(!available&&engine.value==="offline")engine.value="realtime";const precise=video&&engine.value==="offline";if(precise){codec.innerHTML='<option value="video/webm">WebM — cadence fixe</option>';}$("#deliverVideo").hidden=!video;$("#deliverCodecRow").hidden=mode==="wav";$("#deliverAudio").hidden=mode==="silent"||mode==="wav";$("#deliverWav").hidden=mode!=="wav";
  const dims=deliverDimensions($("#deliverSize").value),fps=$("#deliverFps").value;
  $("#deliverInfo").textContent=mode==="wav"?"WAV stéréo PCM 16 bits. Décodage local des sources, rendu hors ligne, limite de 15 minutes. Certaines pistes de vidéos ne sont pas décodables en WAV par le navigateur ; les clips accélérés changent aussi de hauteur dans ce mode.":video?dims.join(" × ")+" · "+fps+" i/s cible. Export cadencé en temps réel, avec suivi des échéances manquées. Les dimensions supérieures au projet sont mises à l’échelle. Le navigateur choisit le débit effectif.":"Export audio du mix en temps réel.";
+ if(precise)$("#deliverInfo").textContent=dims.join(" × ")+" · "+fps+" i/s fixes. Rendu hors ligne WebM. Durée max. 5 minutes, résolution max. 1080p. L’audio est rendu séparément ; les changements de vitesse modifient sa hauteur.";else if(video&&!available)$("#deliverInfo").textContent+=" Le moteur précis nécessite la distribution avec bibliothèque locale et WebCodecs compatible.";
  const rate=mode==="wav"?Number($("#deliverSample").value)*32:((video?Number($("#deliverRate").value)*1e6:0)+(mode!=="silent"?Number($("#deliverAudioRate").value)*1000:0)),mb=totalDur()*rate/8/1e6;
- const notes=[];if(video&&!S.clips.length&&!S.overlays.length&&!S.texts.length)notes.push("Aucune image : la vidéo contiendra uniquement le fond du projet.");if(video&&dims[0]*dims[1]>cv.width*cv.height)notes.push("Résolution agrandie : la source n’est pas rendue en 4K native.");if(mode==="wav"&&totalDur()>900)notes.push("Le WAV est limité à 15 minutes.");if(video&&!window.MediaRecorder)notes.push("Enregistrement vidéo indisponible sur ce navigateur.");if(video&&S.ratio==="9:16")notes.push("Format vertical, adapté aux Reels et Shorts. Vérifiez le cadrage.");
+ const notes=[];if(video&&!S.clips.length&&!S.overlays.length&&!S.texts.length)notes.push("Aucune image : la vidéo contiendra uniquement le fond du projet.");if(video&&dims[0]*dims[1]>cv.width*cv.height)notes.push("Résolution agrandie : la source n’est pas rendue en 4K native.");if(mode==="wav"&&totalDur()>900)notes.push("Le WAV est limité à 15 minutes.");if(video&&!precise&&!window.MediaRecorder)notes.push("Enregistrement vidéo indisponible sur ce navigateur.");if(precise&&(totalDur()>300||Math.max(...dims)>1920||mb>180))notes.push("Rendu précis : limite de 5 min, 1080p et 180 Mo estimés.");if(video&&S.ratio==="9:16")notes.push("Format vertical, adapté aux Reels et Shorts. Vérifiez le cadrage.");
  $("#deliverCheck").innerHTML='<div class="preflight"><strong>Avant d’exporter</strong><div>Durée : '+fmt(totalDur())+' · Taille indicative : '+(Number.isFinite(mb)?mb.toFixed(1):"—")+' Mo</div><small>Estimation d’après le débit demandé ; la taille réelle peut varier.</small>'+notes.map(n=>'<p>'+esc(n)+'</p>').join("")+'</div>';
- $("#deliverGo").disabled=(mode!=="wav"&&!codec.options.length)||(mode==="wav"&&(!window.OfflineAudioContext||totalDur()>900));
+ $("#deliverGo").disabled=precise?(!available||totalDur()>300||Math.max(...dims)>1920||mb>180||(mode==="video"&&(!window.AudioEncoder||!window.OfflineAudioContext))):(mode!=="wav"&&!codec.options.length)||(mode==="wav"&&(!window.OfflineAudioContext||totalDur()>900));
 }
-for(const id of ["deliverMode","deliverSize","deliverFps","deliverRate","deliverAudioRate","deliverSample"])$("#"+id).onchange=deliverRefresh;$("#deliverClose").onclick=()=>deliverDialog.close();
+for(const id of ["deliverMode","deliverEngine","deliverSize","deliverFps","deliverRate","deliverAudioRate","deliverSample"])$("#"+id).onchange=deliverRefresh;$("#deliverClose").onclick=()=>deliverDialog.close();
 function exportVideo(){if(exporting||projectBusy||voiceSession)return;if(!totalDur())return toast("La timeline est vide");pause();deliverRefresh();deliverDialog.showModal();}
 function outputName(){return ($("#deliverName").value.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").slice(0,90)||"clipix")+"-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");}
 let shareFile=null;
@@ -1666,11 +1668,11 @@ $("#shareClose").onclick=()=>$("#shareDialog").close();$("#shareDialog").addEven
 
 $("#deliverGo").onclick=()=>{
  const mode=$("#deliverMode").value,options={mode,mime:$("#deliverCodec").value,size:$("#deliverSize").value,fps:+$("#deliverFps").value,videoRate:+$("#deliverRate").value*1e6,audioRate:+$("#deliverAudioRate").value*1000,sampleRate:+$("#deliverSample").value,name:outputName(),share:$("#deliverShare").checked};
- deliverDialog.close();if(mode==="wav")exportWav(options);else recordDelivery(options);
+ const precise=(mode==="video"||mode==="silent")&&$("#deliverEngine").value==="offline";deliverDialog.close();if(mode==="wav")exportWav(options);else if(precise)exportPrecise(options);else recordDelivery(options);
 };
 /* Real-time export uses one monotonic clock and an explicitly paced capture surface.
    The recorder does not follow a stalling HTML video currentTime. */
-let lastRenderReport=null;
+let lastRenderReport=null,offlineFrames=null;
 function waitForFrame(el,ms=2000){if(!el.seeking&&el.readyState>=2)return Promise.resolve(true);return new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);for(const n of ["seeked","loadeddata","canplay","error"])el.removeEventListener(n,check);resolve(!el.seeking&&el.readyState>=2);};const check=()=>{if(el.error||(!el.seeking&&el.readyState>=2))finish();};const timer=setTimeout(finish,ms);for(const n of ["seeked","loadeddata","canplay","error"])el.addEventListener(n,check);check();});}
 function initialMedia(){const cur=clipAt(0),items=[...(cur?[cur.c]:[]),...S.overlays.filter(c=>c.at<=0),...S.audios.filter(c=>c.at<=0)];return items.map(c=>els[c.id]).filter(e=>e&&!e.img).map(e=>e.el);}
 function frameSchedule(elapsed,fps,previous){const index=Math.floor(Math.max(0,elapsed)*fps+1e-6);return {index,draw:index>previous,missed:Math.max(0,index-previous-1)};}
@@ -1719,6 +1721,70 @@ async function recordDelivery(o){
   rec.onstop=()=>{report();cleanup();if(cancelled)return;const type=(rec.mimeType||mime||(video?"video/webm":"audio/webm")).split(";")[0],ext=type.includes("mp4")?(video?".mp4":".m4a"):type.includes("ogg")?".ogg":".webm";if(!chunks.length)return toast("L’enregistrement est vide");const msg=video&&missed>Math.max(2,Math.ceil(dur*fps*.05))?"Cadence limitée : "+missed+" échéances manquées. Essayez 24/25 i/s ou une résolution inférieure.":"";Promise.resolve(saveOutput(new Blob(chunks,{type}),o.name+ext,video&&o.share)).then(()=>{if(msg){toast(msg);if($("#shareDialog").open)$("#shareStatus").textContent+=" · "+msg;}});};
   rec.start(250);T=0;playing=true;lastTs=performance.now();driveMedia();startClock=clock();started=true;if(video)renderFrame(0);
  }catch(e){abort("Export impossible : "+e.message);}
+}
+/* Deterministic export using a locally bundled, open source media library.
+   Per-clip sequential decoding, constant timeline timestamps, no MediaRecorder clock. */
+function precisePlan(fps,dur){
+ const list=[],byClip=new Map(),count=Math.max(1,Math.ceil(dur*fps-1e-8)),L=layout();
+ for(let i=0;i<count;i++){const t=i/fps,cur=clipAt(t),need=[];
+  const add=(c,at)=>{if(!c||media[c.media]?.type!=="video")return;const m=media[c.media],end=Math.min(c.out,m.duration),s=clamp(at,c.in,Math.max(c.in,end-.0001));need.push(c.id);if(!byClip.has(c.id))byClip.set(c.id,{clip:c,times:[]});byClip.get(c.id).times.push(s);};
+  if(cur){const {c,s,d,i}=cur;add(c,c.in+(t-s)*c.speed);if(i>0&&c.trans!=="none"&&t-s<transitionDuration(c)){const prev=S.clips[i-1];add(prev,Math.max(prev.in,prev.out-1/120));}}
+  for(const c of S.overlays)if(t>=c.at&&t<c.at+clipDur(c))add(c,c.in+(t-c.at)*c.speed);
+  if(need.length>6)throw Error("Plus de six vidéos simultanées : utilisez le mode compatible ou réduisez les incrustations.");
+  list.push(need);
+ }return {list,byClip,count};
+}
+async function preciseAudio(mb,inputFor,dur,o,check){
+ const sr=48000,ac=new OfflineAudioContext(2,Math.ceil(dur*sr),sr),L=layout(),items=[...S.clips.filter(c=>media[c.media]?.type==="video"&&!c.mute).map(c=>({...c,at:L.starts.get(c.id),video:true})),...S.overlays.filter(c=>media[c.media]?.type==="video"&&!c.mute).map(c=>({...c,video:true})),...S.audios.filter(c=>!c.mute)],decoded=new Map();
+ let decodedBytes=0;
+ for(const a of items){check();const m=media[a.media];if(!decoded.has(a.media)){
+   if(m.type==="video"){const input=await inputFor(a.media);if(!await input.getPrimaryAudioTrack()){decoded.set(a.media,null);continue;}}
+   if(m.duration>900)throw Error("Source audio de plus de 15 minutes : "+m.name);
+   const raw=await fetch(m.url).then(r=>r.arrayBuffer());if(raw.byteLength>150*1024*1024)throw Error("Source audio trop volumineuse : "+m.name);
+   let buf;try{buf=await ac.decodeAudioData(raw);}catch(_){throw Error("Audio non décodable : "+m.name+". Utilisez le mode compatible.");}
+   decodedBytes+=buf.length*buf.numberOfChannels*4;if(decodedBytes>180*1024*1024)throw Error("Trop de données audio décodées pour ce moteur expérimental.");decoded.set(a.media,buf);
+  }
+  const buf=decoded.get(a.media);if(!buf)continue;const speed=a.video?a.speed:1,length=Math.min(a.out-a.in,buf.duration-a.in);if(length<=0)continue;
+  const source=ac.createBufferSource();source.buffer=buf;source.playbackRate.value=speed;const chain=makeAudioChain(ac,source,ac.destination);applyMix(chain,a);
+  const at=a.at,end=at+length/speed,span=end-at,v=a.volume??1,fi=Math.min(span/2,Math.max(a.video&&a.trans==="cross"?transitionDuration(a):0,a.fadeIn||0)),fo=Math.min(span/2,a.fadeOut||0);
+  chain.gain.gain.setValueAtTime(fi?0:v,at);if(fi)chain.gain.gain.linearRampToValueAtTime(v,at+fi);if(fo){chain.gain.gain.setValueAtTime(v,end-fo);chain.gain.gain.linearRampToValueAtTime(0,end);}source.start(at,a.in,length);
+ }
+ check();const rendered=await ac.startRendering();check();return rendered;
+}
+async function exportPrecise(o){
+ if(exporting||projectBusy)return;const mb=window.ClipixMedia,dur=totalDur(),fps=o.fps,dims=deliverDimensions(o.size),savedTime=T,savedSel=sel,hasAudio=o.mode==="video";
+ if(!mb||!window.VideoEncoder||!window.VideoDecoder)return toast("Moteur précis indisponible ; utilisez le mode compatible.");
+ if(!dur||dur>300||Math.max(...dims)>1920||dur*(o.videoRate+(hasAudio?o.audioRate:0))/8>180e6)return toast("Limites du rendu précis dépassées.");
+ let cancelled=false,output=null,completed=false,encoded=0,frames=0;const inputs=new Map(),iterators=new Map(),started=performance.now(),job={step(){},finish(){}};
+ const check=()=>{if(cancelled)throw Error("Export annulé");};
+ async function inputFor(id){if(!inputs.has(id)){const m=media[id],blob=await fetch(m.url).then(r=>r.blob());check();inputs.set(id,new mb.Input({formats:mb.ALL_FORMATS,source:new mb.BlobSource(blob)}));}return inputs.get(id);}
+ pause();exporting=job;sel=null;renderAll();$("#modal").style.display="flex";$("#mbar").style.width="0";$("#mtxt").textContent="Préparation du rendu précis…";
+ $("#mcancel").onclick=()=>{cancelled=true;$("#mtxt").textContent="Annulation du rendu…";for(const x of inputs.values())try{x.dispose();}catch(_){}if(output)output.cancel().catch(()=>{});};
+ try{
+  const codec=await mb.getFirstEncodableVideoCodec(["vp8","vp9"],{width:dims[0],height:dims[1]});if(!codec)throw Error("Aucun encodeur WebM compatible");
+  if(hasAudio&&!await mb.getFirstEncodableAudioCodec(["opus"],{numberOfChannels:2,sampleRate:48000}))throw Error("Encodeur Opus indisponible");
+  const plan=precisePlan(fps,dur);frames=plan.count;const renderDur=frames/fps;
+  if(plan.byClip.size>80)throw Error("Plus de 80 clips vidéo pour ce moteur expérimental");
+  check();const mixed=hasAudio?await preciseAudio(mb,inputFor,renderDur,o,check):null;check();
+  const surface=document.createElement("canvas");surface.width=dims[0];surface.height=dims[1];const g=surface.getContext("2d",{alpha:false});g.imageSmoothingQuality="high";
+  output=new mb.Output({format:new mb.WebMOutputFormat(),target:new mb.BufferTarget()});
+  const v=new mb.CanvasSource(surface,{codec,bitrate:o.videoRate,latencyMode:"quality",keyFrameInterval:2});output.addVideoTrack(v,{frameRate:fps});
+  let audioSource=null;if(mixed){audioSource=new mb.AudioBufferSource({codec:"opus",bitrate:o.audioRate});output.addAudioTrack(audioSource);}
+  await output.start();check();
+  async function audioTask(){if(!audioSource)return;const chunk=48000;for(let i=0;i<mixed.length;i+=chunk){check();const n=Math.min(chunk,mixed.length-i),a=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:48000});for(let ch=0;ch<2;ch++)a.copyToChannel(mixed.getChannelData(ch).subarray(i,i+n),ch);await audioSource.add(a);}audioSource.close();}
+  async function videoTask(){offlineFrames=new Map();for(let i=0;i<frames;i++){check();T=i/fps;offlineFrames.clear();
+    for(const id of plan.list[i]){let it=iterators.get(id);if(!it){const entry=plan.byClip.get(id),input=await inputFor(entry.clip.media),track=await input.getPrimaryVideoTrack();if(!track||!await track.canDecode())throw Error("Vidéo non décodable : "+media[entry.clip.media].name);const first=await track.getFirstTimestamp();const sink=new mb.CanvasSink(track,{poolSize:1});it=sink.canvasesAtTimestamps(entry.times.map(t=>Math.max(first,t)));iterators.set(id,it);}
+      const n=await it.next();check();if(n.done||!n.value)throw Error("Image source indisponible : "+id);offlineFrames.set(id,n.value.canvas);
+    }
+    draw();g.drawImage(cv,0,0,surface.width,surface.height);await v.add(i/fps,1/fps);encoded++;
+    if(i%5===0||i===frames-1){$("#mbar").style.width=(15+80*encoded/frames)+"%";$("#mtxt").textContent="Rendu précis · "+encoded+" / "+frames+" images · "+fps+" i/s";await new Promise(r=>setTimeout(r,0));}
+   }v.close();}
+  try{await Promise.all([videoTask(),audioTask()]);}catch(e){cancelled=cancelled||false;await output.cancel().catch(()=>{});throw e;}
+  check();await output.finalize();check();const bytes=output.target.buffer;if(!bytes?.byteLength)throw Error("Fichier vide");
+  lastRenderReport={mode:"offline",fps,frames:encoded,missed:frames-encoded,duration:renderDur,elapsedSeconds:(performance.now()-started)/1000,codec};completed=true;
+  const blob=new Blob([bytes],{type:"video/webm"});offlineFrames=null;await saveOutput(blob,o.name+".webm",o.share);
+ }catch(e){if(output&&!completed)await output.cancel().catch(()=>{});toast(cancelled?"Export annulé":"Rendu précis : "+e.message);}
+ finally{offlineFrames=null;for(const x of inputs.values())try{x.dispose();}catch(_){}if(exporting===job)exporting=null;$("#modal").style.display="none";sel=savedSel;seek(savedTime);renderAll();draw();}
 }
 function pcmWav(buffer){
  const channels=buffer.numberOfChannels,n=buffer.length,sr=buffer.sampleRate,bytes=n*channels*2,raw=new ArrayBuffer(44+bytes),v=new DataView(raw),str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
