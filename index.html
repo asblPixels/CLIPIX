@@ -1316,7 +1316,7 @@ window.addEventListener("pointerup", () => {
   const d = drag; drag = null;
   document.querySelectorAll(".dropmark").forEach(n => n.remove());
   if (d.mode === "seek"){ renderTimeline(); return; }
-  if (!d.moved){renderTimeline();return;}
+  if (!d.moved){renderTimeline();if(d.k==="t"&&d.mode==="move"){const o=findSel();if(o){seek(o.start+Math.min(.4,o.dur/2));openProps();renderProps();invalidatePreview();}}return;}
   if (d.k === "v" && d.mode === "move" && d.idx != null){
     const i = S.clips.indexOf(d.obj); S.clips.splice(i, 1); S.clips.splice(d.idx, 0, d.obj);
   }
@@ -1571,7 +1571,7 @@ function renderProps(){
     P.insertAdjacentHTML("beforeend",`<div class="sec"><h3>Incrustation / fond vert</h3>${sel.kind==="o"?slider("opacity","Opacité",0,1,.01,o.opacity??1):""}<div class="row"><label><input type="checkbox" data-c="keyEnabled" ${o.keyEnabled?"checked":""}> Supprimer une couleur</label><input type="color" data-col="keyColor" value="${o.keyColor||"#00ff00"}"></div>${slider("keyTolerance","Tolérance",0,1.3,.01,o.keyTolerance??.35)}${slider("keySoftness","Douceur du contour",.01,.5,.01,o.keySoftness??.12)}</div>`);
   } else if (sel.kind === "t"){
     P.innerHTML = `<h3>Texte</h3>
-      <div class="row"><textarea data-t="text" rows="3">${esc(o.text)}</textarea></div>
+      <div class="row"><label for="timelineTextEdit">Contenu du texte</label><textarea id="timelineTextEdit" data-t="text" rows="3" aria-label="Modifier le texte sélectionné">${esc(o.text)}</textarea></div>
       <div class="row"><label>Police</label><select data-s="font">${FONTS.map(f => `<option ${f === o.font ? "selected" : ""}>${f}</option>`).join("")}</select></div>
       ${slider("size", "Taille", 16, 260, 1, o.size, "px")}
       <div class="row2 row"><div><label>Couleur</label><input type="color" data-col="color" value="${o.color}"></div>
@@ -1625,7 +1625,7 @@ function bindProps(o){
       else if (k === "imgdur") o.out = o.in + v;
       else o[k] = v;
       const u = P.querySelector("#v_" + CSS.escape(k)); if (u) u.textContent = v + u.textContent.replace(/^[-\d.]+/, "");
-      if (sel.kind !== "t") seek(T);
+      if (sel.kind !== "t") seek(T);else {invalidatePreview();draw();}
     };
     r.onchange = end;
   });
@@ -1634,10 +1634,10 @@ function bindProps(o){
     if (k === "bgOn") o.bg = c.checked ? P.querySelector("[data-col=bg]").value + "bb" : ""; else o[k] = c.checked;
     renderTimeline(); seek(T);
   });
-  P.querySelectorAll("[data-s]").forEach(s => s.onchange = () => { commit(); o[s.dataset.s] = s.value; renderTimeline(); });
+  P.querySelectorAll("[data-s]").forEach(s => s.onchange = () => { commit(); o[s.dataset.s] = s.value; renderTimeline();invalidatePreview();draw(); });
   P.querySelectorAll("[data-col]").forEach(c => { c.oninput = () => { begin(); const k = c.dataset.col;
     if (k === "bg"){ o.bg = c.value + "bb"; P.querySelector("[data-c=bgOn]").checked = true; } else { o[k] = c.value; if (k === "stroke" && !o.sw) o.sw = 4; } }; c.onchange = end; });
-  const ta = P.querySelector("[data-t=text]"); if (ta){ ta.oninput = () => { begin(); o.text = ta.value; }; ta.onchange = end; }
+  const ta = P.querySelector("[data-t=text]"); if (ta){ ta.oninput = () => { begin(); o.text = ta.value; renderTimeline();invalidatePreview();draw(); }; ta.onchange = end; }
   if ($("#resetF")) $("#resetF").onclick = () => { commit(); o.filter = "Aucun"; o.f = { ...FILTERS["Aucun"] }; renderAll(); };
   if ($("#center")) $("#center").onclick = () => { commit(); o.x = .5; o.y = .5; };
   if ($("#fitAudio")) $("#fitAudio").onclick = () => { commit(); const m = media[o.media]; o.at = 0; o.out = Math.min(m.duration, o.in + layout().end); renderAll(); };
