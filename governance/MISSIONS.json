@@ -105,9 +105,10 @@
       "acceptance": "Export d'une vidéo animée de 2 s à 30 FPS avec 60 images encodées, intervalles de 31 à 35 ms, mouvement et audio ; Android physique avant version stable.",
       "status": "A_REVOIR",
       "evidence": [
-        "https://github.com/asblPixels/CLIPIX/actions/runs/49745654372"
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49745654372",
+        "https://github.com/asblPixels/CLIPIX/actions/runs/49746065945"
       ],
-      "note": "Mode compatible validé ; mode précis et APK candidat soumis à la nouvelle recette."
+      "note": "Recette navigateur précise réussie : 60 images, 60 distinctes, 0 échéance manquée, 34 ms max, VP8/Opus. La validation Android physique reste requise."
     }
   ]
 }
