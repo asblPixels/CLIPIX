@@ -1,62 +1,57 @@
-# Clipix — montage vidéo dans le navigateur
+# CLIPIX Creator Studio
 
-Éditeur vidéo léger de **Pixel's ASBL** (Boussu). Une seule page HTML, aucun serveur,
-aucune installation, aucun compte : les fichiers ne quittent jamais l'ordinateur.
+**Montez vos vidéos. Gardez le contrôle.**
 
-## Lancer (Fedora)
+Éditeur vidéo et audio gratuit développé par [Pixel's ASBL](https://asblpixels.be). Sur Android et dans le navigateur, sans compte obligatoire, publicité ni filigrane imposé. Traitement local des médias.
 
-```bash
-# Ouvrir directement
-xdg-open index.html            # ou : firefox index.html / chromium-browser index.html
+<p align="center"><img src="https://raw.githubusercontent.com/asblPixels/CLIPIX/feature/clipix-creator-ui/docs/clipix-logo.svg" width="120" alt="CLIPIX"></p>
 
-# Ou via un mini-serveur local (conseillé pour les partager sur le réseau de l'atelier)
-python3 -m http.server 8080    # puis http://localhost:8080
-```
+## Télécharger
 
-Navigateur conseillé : **Chromium / Chrome** (`sudo dnf install chromium`) — l'export y sort en MP4.
-Firefox fonctionne aussi (export en WebM).
+- [Versions Android et HTML publiées](https://github.com/asblPixels/CLIPIX/releases) — choisir la prépublication Creator Studio la plus récente.
+- [Code HTML de développement](https://raw.githubusercontent.com/asblPixels/CLIPIX/feature/clipix-creator-ui/index.html) — enregistrer puis ouvrir dans Chromium/Chrome/Edge ; moteur compatible uniquement sans bibliothèque embarquée.
+- [Guide technique](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/CREATOR-STUDIO.md).
+
+Android 8 minimum, WebView récent recommandé. APK de test signé avec une clé de débogage ; sauvegarder les projets avant mise à jour.
+
+## Interface
+
+L'aperçu et la timeline occupent l'espace principal. Les outils contextuels s'ouvrent à la demande. Les captures historiques ci-dessous illustrent le fonctionnement, mais ne représentent pas la dernière révision.
+
+[Galerie réelle de la nouvelle interface — captures Chromium du 16 décembre](https://github.com/asblPixels/CLIPIX/actions/runs/49774865687/artifacts/16988110215) (archive issue d'une recette partielle, connexion GitHub éventuellement requise). [Dernières recettes et captures](https://github.com/asblPixels/CLIPIX/actions/workflows/creator-check.yml).
 
 ## Fonctionnalités
 
-| Zone | Ce qu'on peut faire |
+| Montage | Création | Audio |
+|---|---|---|
+| 4 pistes : texte, incrustation, vidéo, audio | 26 effets, 26 transitions actives | Mixage, égaliseur, compresseur |
+| Découpe, poignées, copier-coller, duplication | 18 presets FX, filtres, LUT .cube | Extraction WAV PCM 16 bits |
+| Fondus vidéo aux coins des clips | Masques, chroma key, images clés | Normalisation de crête, silences |
+| Projets portables .clipix, récupération locale opt-in | Titres, stickers, modèles, SRT | Voix off selon navigateur |
+
+## Nouveautés — 16 décembre 2026
+
+- Interface essentielle, panneaux contextuels et réglages avancés accessibles à la demande.
+- Miniatures d'effets calculées par les moteurs réels ; intensité et cible visibles.
+- Aperçu temporaire et commandes communes Appliquer/Annuler pour effets, filtres et couleur. Recette de cette évolution en cours.
+- Deux moteurs de rendu : compatible temps réel optimisé et précis WebM image par image, avec bibliothèque Mediabunny libre embarquée dans la distribution autonome.
+
+## Performances vérifiées
+
+| Test Chromium synthétique | Résultat |
 |---|---|
-| Médias | Import vidéos, images, sons (bouton ou glisser-déposer), vignettes |
-| Timeline | 3 pistes (Texte / Vidéo / Audio), glisser pour réordonner, poignées pour raccourcir, zoom (curseur ou Ctrl+molette) |
-| Édition | Couper à la tête de lecture (S), supprimer, dupliquer, annuler/rétablir (100 étapes) |
-| Clip | Vitesse 0,25×–4×, volume, muet, cadrage ajuster/remplir, zoom, effet Ken Burns |
-| Filtres | 8 préréglages + réglages fins (luminosité, contraste, saturation, teinte, sépia, flou) |
-| Transitions | Fondu noir, fondu enchaîné, glissement, zoom |
-| Texte | 5 styles prêts, police, taille, couleur, contour, fond, lueur, animations (fondu, pop, monter, machine à écrire), déplacement à la souris dans l'aperçu |
-| Audio | Musique de fond, volume, fondus d'entrée/sortie, caler sur la durée de la vidéo |
-| Format | 9:16, 16:9, 1:1, 4:5, couleur de fond |
-| Export | MP4 (Chrome) ou WebM (Firefox), avec le son |
+| Temps réel 360p/30 FPS, 3 s | 90 images, aucun intervalle >67 ms |
+| Précis 360p/30 FPS, 2 s | 60 images distinctes, 0 manquée, audio Opus |
+| Étalonnage CPU 720p | 55,2 → 28,3 ms médian |
 
-## Raccourcis
-Espace lecture/pause · S couper · Suppr supprimer · Ctrl+D dupliquer · Ctrl+Z / Ctrl+Y · ← → image par image
+[Preuves temps réel](https://github.com/asblPixels/CLIPIX/actions/runs/49745654372) · [Preuves rendu précis](https://github.com/asblPixels/CLIPIX/actions/runs/49746065945). Ces mesures concernent des versions antérieures validées, pas un téléphone physique ni la dernière révision UX.
 
-## Limites connues / à faire
-- L'export se fait **en temps réel** (une vidéo de 1 min prend 1 min) — ne pas changer d'onglet pendant l'export.
-- Pas encore : sauvegarde du projet, sous-titres automatiques, détourage, autocollants, keyframes, plusieurs pistes vidéo superposées (incrustation), voix off au micro, modèles.
-- Pour des projets lourds : Kdenlive (`flatpak install flathub org.kde.kdenlive`) ou Shotcut (`flatpak install flathub org.shotcut.Shotcut`).
+## Limites et développement
 
-## Version Android (Clipix.apk)
+Le rendu précis nécessite WebCodecs compatible, WebM, 5 minutes maximum et sortie jusqu'à 1080p mise à l'échelle. MP4 selon codecs disponibles en mode compatible. Pas de 4K native ni de transcription IA intégrée. Les tests Android physiques et la recette des nouvelles transactions UX restent nécessaires.
 
-- Android 8.0 ou plus récent. Copier `Clipix.apk` sur le téléphone, l'ouvrir et autoriser « Installer des applis inconnues ».
-- Fonctionne **hors ligne**, sans permission Internet. Les vidéos exportées vont dans **Films/Clipix** (visibles dans la galerie).
-- Bouton ⚙ dans la barre de la timeline : ouvre les réglages de l'élément sélectionné. Retour deux fois pour quitter.
-- Signée avec une clé de **débogage** : suffisant pour installer et partager en direct, pas pour le Play Store.
+Construire le HTML autonome sur la branche Creator : `python tools/build_media.py` (Python, Node/npm requis pour la construction, aucun CDN à l'exécution).
 
-### Recompiler l'APK (Fedora, sans Android Studio)
+[Charte ergonomique](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/docs/UX-CHARTER.md) · [Missions](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/governance/MISSIONS.json) · [Tests](https://github.com/asblPixels/CLIPIX/actions).
 
-```bash
-sudo dnf install java-21-openjdk-devel zip unzip
-mkdir -p android/tools && cd android/tools
-curl -LO https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar && mv apktool_3.0.3.jar apktool.jar
-curl -L -o signer.jar https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar
-curl -L -o dx.jar https://repo1.maven.org/maven2/com/jakewharton/android/repackaged/dalvik-dx/11.0.0_r3/dalvik-dx-11.0.0_r3.jar
-curl -L -o android-all.jar https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar
-cd .. && ./build.sh                       # → ../Clipix.apk
-```
-
-Pour une version Play Store : créer une clé (`keytool -genkeypair -v -keystore clipix.jks -alias clipix -keyalg RSA -keysize 4096 -validity 10000`)
-puis `KS=clipix.jks KS_ALIAS=clipix ./build.sh`. **Garder ce fichier .jks précieusement** : sans lui, plus de mise à jour possible.
+**Pixel's ASBL — Boussu, Belgique**
