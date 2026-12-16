@@ -6,6 +6,8 @@ on:
       - index.html
       - docs/creator-check.py
       - docs/render-check.py
+      - docs/precise-check.py
+      - tools/build_media.py
       - .github/workflows/creator-check.yml
   pull_request:
     branches: [feature/clipix-creator-ui, release/android-pro-studio, main]
@@ -28,6 +30,14 @@ jobs:
       - name: Motion export and GPU/CPU benchmark
         run: python docs/render-check.py
       - run: python docs/creator-check.py
+      - name: Bundle open source media library
+        run: python tools/build_media.py
+      - name: Test precise offline export
+        run: python docs/precise-check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CLIPIX-Standalone-Precise
+          path: dist/index.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
