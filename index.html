@@ -1354,6 +1354,20 @@ function showDropMark(idx, skipId){
 });
 
 /* ---------- Édition : couper, supprimer, dupliquer ---------- */
+async function freezeAt(){
+ if(exporting||projectBusy)return;const cur=clipAt(T);if(!cur||media[cur.c.media]?.type!=="video")return toast("Placez la tête de lecture sur une vidéo.");
+ if(visualDraft)finishVisualDraft(false);const current=clipAt(T);if(!current||media[current.c.media]?.type!=="video")return;
+ const {c,s,d}=current,at=T,cut=c.in+(at-s)*c.speed;if(cut<=c.in+.05||cut>=c.out-.05)return toast("Placez la tête de lecture à l’intérieur du clip.");
+ if(c.keys?.length||c.motion||c.kb)return toast("Arrêt sur image : désactivez d’abord les mouvements animés du clip.");
+ pause();projectBusy=true;const source=media[c.media],v=document.createElement("video");v.muted=true;v.preload="auto";let url=null;
+ try{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Décodage trop long")),15000);v.onerror=()=>{clearTimeout(timer);reject(Error("Vidéo non décodable"));};v.onloadedmetadata=()=>{v.currentTime=cut;};v.onseeked=()=>{clearTimeout(timer);resolve();};v.src=source.url;});
+ const surface=document.createElement("canvas");surface.width=v.videoWidth;surface.height=v.videoHeight;if(!surface.width||!surface.height||surface.width*surface.height>16777216)throw Error("Résolution source non prise en charge");surface.getContext("2d").drawImage(v,0,0);const blob=await new Promise(resolve=>surface.toBlob(resolve,"image/png"));if(!blob)throw Error("Capture impossible");
+ url=URL.createObjectURL(blob);const m={id:uid(),type:"image",name:"Arrêt — "+source.name+".png",url,duration:3,thumb:""};await probe(m);
+ commit();media[m.id]=m;url=null;const next=JSON.parse(JSON.stringify(c)),still=JSON.parse(JSON.stringify(c));next.id=uid();next.in=cut;next.trans="none";next.videoFadeIn=0;next.fadeIn=0;still.id=uid();still.media=m.id;still.in=0;still.out=3;still.speed=1;still.mute=true;still.trans="none";still.videoFadeIn=still.videoFadeOut=still.fadeIn=still.fadeOut=0;c.out=cut;c.videoFadeOut=0;c.fadeOut=0;normalizeClipFades(c);normalizeClipFades(next);S.clips.splice(S.clips.indexOf(c)+1,0,still,next);
+ for(const t of S.texts)if(t.start>=at)t.start+=3;for(const x of [...S.overlays,...S.audios])if(x.at>=at)x.at+=3;
+ sel={kind:"v",id:still.id};syncEls();renderAll();seek(at);toast("Arrêt sur image ajouté — 3 secondes");
+ }catch(e){toast("Arrêt sur image : "+e.message);}finally{projectBusy=false;v.removeAttribute("src");v.load();if(url)URL.revokeObjectURL(url);}
+}
 function splitAt(){
   if(exporting)return;
   // coupe l'élément sélectionné (ou le clip sous la tête de lecture)
@@ -1577,7 +1591,7 @@ function renderProps(){
       ${slider("f.sp", "Sépia", 0, 100, 1, o.f.sp, "%")}${slider("f.blur", "Flou", 0, 10, .5, o.f.blur, "px")}
       <button id="resetF" style="width:100%">Réinitialiser</button></div>`;
     P.querySelector("[data-s=fit]").value = o.fit;
-    P.insertAdjacentHTML("beforeend",trimControls(o,m)+(m.type==="video"?'<div class="sec"><h3>Audio du clip</h3>'+slider("fadeIn","Fondu entrée",0,5,.1,o.fadeIn||0," s")+slider("fadeOut","Fondu sortie",0,5,.1,o.fadeOut||0," s")+'<button id="detachAudio" style="width:100%">Détacher le son</button></div>':''));
+    P.insertAdjacentHTML("beforeend",trimControls(o,m)+(m.type==="video"?'<div class="sec"><h3>Audio du clip</h3>'+slider("fadeIn","Fondu entrée",0,5,.1,o.fadeIn||0," s")+slider("fadeOut","Fondu sortie",0,5,.1,o.fadeOut||0," s")+'<button id="freezeFrame" style="width:100%">Arrêt sur image (3 s)</button><button id="detachAudio" style="width:100%">Détacher le son</button></div>':''));
     P.insertAdjacentHTML("beforeend",`<div class="sec"><h3>Fondus vidéo</h3><p class="hint">Les coins supérieurs du clip règlent aussi ces fondus.</p><div class="row"><label for="videoFadeIn">Entrée (s)</label><input id="videoFadeIn" type="number" min="0" max="${clipDur(o)}" step=".1" value="${clipFadeDurations(o)[0].toFixed(2)}"></div><div class="row"><label for="videoFadeOut">Sortie (s)</label><input id="videoFadeOut" type="number" min="0" max="${clipDur(o)}" step=".1" value="${clipFadeDurations(o)[1].toFixed(2)}"></div><button id="applyVideoFades">Appliquer</button><button id="resetVideoFades">Sans fondu</button></div>`);
     P.insertAdjacentHTML("beforeend",motionControls(o));P.insertAdjacentHTML("beforeend",keyframeControls(o));
     P.insertAdjacentHTML("beforeend",`<div class="sec"><h3>Masque</h3><div class="row"><label>Forme du masque</label><select data-s="mask">${Object.entries({none:"Aucun",ellipse:"Ellipse",rect:"Rectangle",diamond:"Losange",horizontal:"Bande horizontale",vertical:"Bande verticale"}).map(([v,n])=>`<option value="${v}" ${(o.mask||"none")===v?"selected":""}>${n}</option>`).join("")}</select></div>${slider("maskSize","Taille",.1,1,.01,o.maskSize??.75)}${slider("maskX","Centre X",0,1,.01,o.maskX??.5)}${slider("maskY","Centre Y",0,1,.01,o.maskY??.5)}</div>`);
@@ -1624,6 +1638,7 @@ function bindProEdits(o,P){bindKeys(o,P);
  if(get("applyVideoFades")){get("applyVideoFades").onclick=()=>{if(exporting||projectBusy)return;const a=Number(get("videoFadeIn").value),b=Number(get("videoFadeOut").value);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0)return toast("Durées invalides");commit();o.videoFadeIn=a;o.videoFadeOut=b;normalizeClipFades(o);renderAll();seek(T);};get("resetVideoFades").onclick=()=>{if(exporting||projectBusy)return;commit();o.videoFadeIn=o.videoFadeOut=0;renderAll();seek(T);};}
  if(get("trimApply"))get("trimApply").onclick=()=>{if(exporting)return;const m=media[o.media],max=m.type==="image"?Math.max(20,o.out):m.duration,from=Number(get("trimIn").value),to=Number(get("trimOut").value);if(!Number.isFinite(from)||!Number.isFinite(to)||from<0||to>max+.011||to-from<.05)return toast("Points de montage invalides");commit();o.in=from;o.out=Math.min(to,max);normalizeClipFades(o);renderAll();seek(T);};
  if(get("motionApply"))get("motionApply").onclick=()=>{if(exporting)return;const fields=["motionZoom","motionX","motionY","motionRotation"].map(id=>Number(get(id).value));if(!fields.every(Number.isFinite))return toast("Valeurs invalides");commit();if(get("motionOn").checked)o.motion={endZoom:clamp(fields[0],.5,3),endX:clamp(fields[1],-100,100),endY:clamp(fields[2],-100,100),endRotation:clamp(fields[3],-180,180),ease:get("motionEase").value};else delete o.motion;fxChanged(o);};
+ if(get("freezeFrame"))get("freezeFrame").onclick=freezeAt;
  if(get("detachAudio"))get("detachAudio").onclick=()=>{if(exporting)return;if(o.mute)return toast("Le son du clip est déjà coupé");if(o.speed!==1)return toast("Rétablissez une vitesse de 1× avant de détacher le son");commit();const a={id:uid(),media:o.media,at:sel.kind==="o"?o.at:layout().starts.get(o.id),in:o.in,out:o.out,volume:o.volume,fadeIn:o.fadeIn||0,fadeOut:o.fadeOut||0,mix:o.mix?{...o.mix}:undefined};S.audios.push(a);o.mute=true;sel={kind:"a",id:a.id};syncEls();renderAll();seek(T);toast("Son détaché sur la piste audio");};
 }
 const TITLE_STYLE_FIELDS=["font","size","color","stroke","sw","bg","bold","align","glow","opacity","letterSpacing","lineSpacing","gradient","gradientColor","shadow","shadowColor","shadowBlur","shadowX","shadowY"];
