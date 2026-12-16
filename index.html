@@ -400,6 +400,8 @@ body.libraryOpen #lib{display:flex}body.propsOpen #inspector{display:flex}
 #tlwrap #scroll{overscroll-behavior:contain}
 #tlwrap .item.sel .h{min-height:14px}
 @media(max-width:820px),(max-width:1100px) and (max-height:500px){#tlwrap .item.sel .fadeGrip{height:15px;width:22px}.fadeInGrip{left:clamp(0px,var(--fade-pos),calc(100% - 22px))}.fadeOutGrip{right:clamp(0px,var(--fade-pos),calc(100% - 22px))}.item.v .h,.item.o .h{top:15px;width:min(17px,24%)}.item.v .lab,.item.o .lab{top:15px}.item.v .fx,.item.o .fx{display:none}}
+/* Selected clip handles take precedence over join badges. */
+.item.sel{z-index:6}.item.sel .h{z-index:7}.item.sel .fadeGrip{z-index:8}
 </style>
 </head>
 <body>
@@ -1242,7 +1244,7 @@ $("#tracks").addEventListener("pointerdown", ev => {
     const go = e => seek(xAt(e) / pps);
     go(ev);
     if (ev.target.classList.contains("track")){ sel = null; renderProps(); renderTimeline(); renderLib(); updateCreatorUI(); }
-    drag = { mode:"seek", go }; ev.target.setPointerCapture(ev.pointerId); return;
+    drag = { mode:"seek", go }; $("#tracks").setPointerCapture(ev.pointerId); return;
   }
   const it = ev.target.closest(".item"); if (!it) return;
   const k = it.dataset.k, id = it.dataset.id;
