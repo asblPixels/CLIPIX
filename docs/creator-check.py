@@ -357,6 +357,21 @@ with sync_playwright() as p:
     page.locator("#recoveryDelete").click()
     page.wait_for_function("!recoveryEntry")
     page.locator("#projectClose").click()
+    # Title editing: explicit validation, cancellation, style transfer and project roundtrip.
+    page.evaluate("""() => {closeLibrary();closeProps();seek(0);addText({text:"Titre initial",size:70,color:"#ffffff",font:"Verdana",stroke:"#000000",sw:0,bg:"",anim:"none"});seek(.5);renderAll();}""")
+    page.locator("#trT .item.sel").click()
+    page.locator("#timelineTextEdit").fill("Titre modifié")
+    assert page.evaluate("findSel().text")=="Titre modifié"
+    page.locator("#textCancel").click()
+    assert page.evaluate("findSel().text")=="Titre initial"
+    page.locator("#trT .item.sel").click()
+    page.locator("#timelineTextEdit").fill("Titre validé")
+    page.locator("#textApply").click()
+    assert page.evaluate("!visualDraft && findSel().text==='Titre validé'")
+    page.evaluate("""() => {const t=findSel();Object.assign(t,{rotation:45,opacity:.6,letterSpacing:4,lineSpacing:1.5,shadow:true,gradient:true,exitAnim:"fade",exitDuration:.7});seek(.5);openProps();renderAll();draw();}""")
+    capture("23-title-transform.png")
+    assert page.evaluate("""async () => {const id=findSel().id;const p=await readProject(await projectArchive());const t=p.state.texts.find(x=>x.id===id);return !!t&&t.rotation===45&&t.opacity===.6&&t.letterSpacing===4&&t.exitAnim==="fade"&&t.exitDuration===.7;}""")
+    page.evaluate("closeProps();closeLibrary()")
     # Verify real pixel changes for every effect on the same textured source.
     changes=page.evaluate("""() => {
       const W=160,H=90,results={};for(const [id,m] of Object.entries(FX_MODULES)){
