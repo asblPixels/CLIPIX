@@ -565,7 +565,7 @@ TEXT_PRESETS.push(
 );
 /* ---------- Historique (annuler / rétablir) ---------- */
 let past = [], future = [];
-function commit(){ if(visualDraft)return;past.push(JSON.stringify(S)); if (past.length > 100) past.shift(); future = []; }
+function commit(){ if(visualDraft)finishVisualDraft(false,false);past.push(JSON.stringify(S)); if (past.length > 100) past.shift(); future = []; }
 function undo(){ if (projectBusy||exporting||!past.length) return; future.push(JSON.stringify(S)); S = JSON.parse(past.pop()); afterLoad(); }
 function redo(){ if (projectBusy||exporting||!future.length) return; past.push(JSON.stringify(S)); S = JSON.parse(future.pop()); afterLoad(); }
 function afterLoad(){ S.overlays ||= []; $("#ratio").value = S.ratio; $("#bgcol").value = S.bg; resize(); if (sel && !findSel()) sel = null; syncEls(); renderAll(); }
@@ -968,7 +968,7 @@ function applyGradeCPU(lut,g,W,H){
 }
 function applyGrade(c,g,W,H){const lut=gradeTable(c);if(!gpuPost(c,g,W,H,1,lut))applyGradeCPU(lut,g,W,H);}
 function renderGrade(B){
- const c=fxTarget(),p={...GRADE_DEFAULT,...c?.grade};
+ const c=document.body.classList.contains("libraryOpen")?fxTarget():fxSelection(),p={...GRADE_DEFAULT,...c?.grade};
  B.innerHTML='<h3>Couleur</h3>'+fxTargetLabel(c)+'<p class="hint">Correction RGB par clip et LUT 3D. '+(c?'':'Sélectionnez un clip.')+'</p><canvas id="scope" width="240" height="100" style="width:100%;background:#090b11;border:1px solid #444"></canvas><p class="hint">Histogramme RGB de l’aperçu</p>'+ (c?'<label>Look cinéma</label><select id="gradeLook"><option value="">Choisir un look…</option>'+Object.keys(GRADE_LOOKS).map(n=>'<option>'+esc(n)+'</option>').join("")+'</select>'+GRADE_FIELDS.map(([k,label,min,max,step])=>'<div class="row"><label>'+label+' <span data-gval="'+k+'">'+p[k]+'</span></label><input type="range" data-grade="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'"></div>').join("")+'<div class="fxActions"><button id="lutImport">Importer .cube</button><button id="lutRemove">Retirer LUT</button><button id="gradeReset">Réinitialiser</button><button id="gradeAll">Copier à tous</button></div><p class="hint">LUT : '+esc(lutBank.get(c.lut)?.title||"aucune")+'</p><input type="file" id="lutFile" accept=".cube" hidden>':'');
  if(!c)return;
  bindFxTarget(B,c);B.querySelector("#gradeLook").onchange=e=>{if(!e.target.value||exporting)return;visualCommit();c.grade={...GRADE_DEFAULT,...GRADE_LOOKS[e.target.value],lutMix:p.lutMix};fxChanged(c);};
@@ -1027,11 +1027,11 @@ function fxTarget(){let c=fxSelection();if(c)return c;const cur=clipAt(Math.min(
 function focusFx(c){if(!c)return;const start=S.overlays.includes(c)?c.at:layout().starts.get(c.id),d=clipDur(c);if(T<start||T>=start+d){pause();seek(start+Math.min(d*.5,.35));}if(compareBefore){compareBefore=false;const b=$("#compareBtn");if(b){b.classList.remove("on");b.setAttribute("aria-pressed","false");}}invalidatePreview();}
 let visualDraft=null;
 function beginVisualDraft(){if(!visualDraft)visualDraft={before:JSON.stringify(S),tab};}
-function finishVisualDraft(apply){if(!visualDraft)return;const d=visualDraft;visualDraft=null;if(apply){if(d.before!==JSON.stringify(S)){past.push(d.before);if(past.length>100)past.shift();future=[];}}else{S=JSON.parse(d.before);syncEls();}renderAll();draw();}
+function finishVisualDraft(apply,refresh=true){if(!visualDraft)return;const d=visualDraft;visualDraft=null;if(apply){if(d.before!==JSON.stringify(S)){past.push(d.before);if(past.length>100)past.shift();future=[];}}else{S=JSON.parse(d.before);syncEls();}if(refresh)renderAll();invalidatePreview();draw();}
 function renderVisualActions(){const B=$("#tabBody");if(!["fx","filter","grade"].includes(tab)||!fxSelection())return;const bar=document.createElement("div");bar.className="visualActions";bar.innerHTML='<button id="visualCancel">Annuler</button><button class="primary" id="visualApply">Appliquer</button>';B.append(bar);bar.querySelector("#visualCancel").onclick=()=>{finishVisualDraft(false);closeLibrary();};bar.querySelector("#visualApply").onclick=()=>{finishVisualDraft(true);closeLibrary();};}
 function visualCommit(){beginVisualDraft();}
 function fxChanged(c){focusFx(c);renderAll();draw();}
-document.addEventListener("pointerdown",e=>{if(visualDraft&&!e.target.closest("#tabBody,#stage,#ctrl"))finishVisualDraft(false);},true);
+document.addEventListener("pointerdown",e=>{if(visualDraft&&!e.target.closest("#tabBody,#stage,#ctrl,#previewMenu,#previewOptions")){finishVisualDraft(false,false);}},true);
 document.addEventListener("keydown",e=>{if(!visualDraft)return;if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();finishVisualDraft(false);closeLibrary();}else if(!e.target.closest("#tabBody")&&e.key!==" "){finishVisualDraft(false);}},true);
 function addVisualFx(c,id){if(!c||exporting||projectBusy||!Object.hasOwn(FX_MODULES,id))return;const existing=(c.fx||[]).find(e=>e.id===id);if(!existing&&(c.fx||[]).length>=24)return toast("24 effets maximum par clip");visualCommit();if(existing){existing.on=true;if(!existing.amount)existing.amount=65;}else(c.fx||(c.fx=[])).push({id,amount:65,on:true});fxChanged(c);toast(FX_MODULES[id].label+" — aperçu");}
 function fxTargetLabel(c){return c?'<div class="fxTarget"><span>Appliqué à</span><strong>'+esc(media[c.media]?.name||"Clip")+'</strong><button id="fxChooseClip">Choisir</button></div>':'<p class="hint">Ajoutez une vidéo ou une image pour commencer.</p>';}
@@ -1049,7 +1049,7 @@ function validateFxPreset(p){
 const fxThumbCache=new Map();
 function fxThumbnail(id){if(fxThumbCache.has(id))return fxThumbCache.get(id);const W=144,H=81;fxCanvas.width=fxScratch.width=W;fxCanvas.height=fxScratch.height=H;const g=fxCtx;const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,"#346eaa");gr.addColorStop(1,"#eeb76e");g.fillStyle=gr;g.fillRect(0,0,W,H);g.fillStyle="#fff1bc";g.beginPath();g.arc(104,22,12,0,Math.PI*2);g.fill();g.fillStyle="#243d51";g.beginPath();g.moveTo(0,H);g.lineTo(39,20);g.lineTo(85,65);g.lineTo(112,38);g.lineTo(W,H);g.fill();g.save();try{FX_MODULES[id].run(g,W,H,.63,.85);}finally{g.restore();}const url=fxCanvas.toDataURL("image/png");fxThumbCache.set(id,url);return url;}
 function renderFxLibrary(B){
-  const c=fxTarget(), stack=c?.fx||[];
+  const c=document.body.classList.contains("libraryOpen")?fxTarget():fxSelection(), stack=c?.fx||[];
   B.innerHTML='<h3>Effets vidéo</h3>'+fxTargetLabel(c)+'<p class="hint">Choisissez un effet, ajustez son intensité, puis appliquez.</p><input id="fxSearch" type="text" placeholder="Rechercher un effet…" aria-label="Rechercher un effet"><div id="fxCatalog"></div><h3>Presets combinés</h3><div class="fxGrid">'+Object.keys(FX_PRESETS).map((n,i)=>'<button class="fxCard" data-fxp="'+i+'" '+(c?'':'disabled')+'><span class="fxSwatch">✦</span><strong>'+esc(n)+'</strong></button>').join("")+'</div><h3>Chaîne des effets</h3><div class="fxStack">'+(stack.length?stack.map((e,i)=>'<div class="fxRow"><header><strong>'+esc(FX_MODULES[e.id]?.label||e.id)+'</strong><button data-fxup="'+i+'" title="Monter" '+(!i?'disabled':'')+'>↑</button><button data-fxdown="'+i+'" title="Descendre" '+(i===stack.length-1?'disabled':'')+'>↓</button><button data-fxdel="'+i+'" title="Retirer">✕</button></header><label><input type="checkbox" data-fxon="'+i+'" '+(e.on?'checked':'')+'> Actif</label><label>Intensité <input type="range" min="0" max="100" step="1" value="'+e.amount+'" data-fxamt="'+i+'"><span>'+e.amount+'%</span></label></div>').join(""):'<p class="hint">Aucun effet ajouté.</p>')+'</div><div class="fxActions"><button id="fxClear" '+(c?'':'disabled')+'>Vider</button><button id="fxAll" '+(c?'':'disabled')+'>Copier à tous</button><button id="fxSave" '+(c?'':'disabled')+'>Enregistrer JSON</button><button id="fxLoad" '+(c?'':'disabled')+'>Importer JSON</button><input id="fxFile" type="file" accept=".json,application/json" hidden></div><p class="hint">Modules internes uniquement. Les presets JSON ne peuvent pas exécuter de code.</p>';
   bindFxTarget(B,c);const input=B.querySelector("#fxSearch");input.value=fxQuery;
   function catalog(){const q=fxQuery.toLocaleLowerCase();const list=Object.entries(FX_MODULES).filter(([id,m])=>(m.label+" "+m.group).toLocaleLowerCase().includes(q));B.querySelector("#fxCatalog").innerHTML=["Cinéma","Mouvement","Digital","Ambiance"].map(group=>{const rows=list.filter(([id,m])=>m.group===group);return rows.length?'<h3>'+group+'</h3><div class="fxGrid">'+rows.map(([id,m])=>'<button class="fxCard" data-fxadd="'+id+'" '+(c?'':'disabled')+'><span class="fxSwatch" style="background:linear-gradient(125deg,#182032,'+m.color+')">'+'<img alt="" src="'+fxThumbnail(id)+'"></span><strong>'+m.label+'</strong><small>'+(stack.some(e=>e.id===id&&e.on)?"✓ Sélectionné":"+ Ajouter")+'</small></button>').join("")+'</div>':'';}).join("")||'<p class="hint">Aucun résultat.</p>';
@@ -1484,7 +1484,7 @@ $("#voiceStart").onclick=async()=>{if(voiceSession||exporting||projectBusy)retur
  rec.start(250);v.start=performance.now();$("#voiceStop").disabled=false;$("#voiceStatus").textContent="Enregistrement : 00:00";if(v.monitor&&totalDur())play();
  v.clock=setInterval(()=>{$("#voiceStatus").textContent="Enregistrement : "+fmt((performance.now()-v.start)/1000).slice(0,5);},200);v.limit=setTimeout(()=>{if(rec.state==="recording")rec.stop();},300000);
  }catch(e){releaseVoice(v);if(voiceSession===v){voiceSession=null;$("#voiceStatus").textContent="Micro non accessible : "+(e.name==="NotAllowedError"?"autorisation refusée":e.message);$("#voiceStart").disabled=false;$("#voiceStop").disabled=true;}}};
-function renderLib(){renderLibContent();renderVisualActions();}
+function renderLib(){if(!document.body.classList.contains("libraryOpen"))return;renderLibContent();renderVisualActions();}
 function renderLibContent(){
   const B = $("#tabBody"), all = Object.values(media);
   if(tab==="guide"){renderGuide(B);return;}if(tab==="captions"){renderCaptions(B);return;}if(tab==="stickers"){renderStickers(B);return;}if(tab==="templates"){renderTemplates(B);return;}
@@ -1513,7 +1513,7 @@ function renderLibContent(){
     B.innerHTML='<h3>Modèles de texte</h3><div class="assetGrid">'+TEXT_PRESETS.map((p,i)=>'<button class="assetCard" data-p="'+i+'"><span class="assetPreview" style="background:linear-gradient(145deg,#2c3442,#111820)"><span class="sampleTitle" style="font-family:'+esc(p.font)+';color:'+esc(p.color)+';'+(p.stroke?'-webkit-text-stroke:.5px '+esc(p.stroke)+';':'')+(p.bg?'background:'+esc(p.bg)+';':'')+'">'+esc(p.text)+'</span></span><strong>'+esc(p.label)+'</strong></button>').join("")+'</div><p class="hint">Cliquez sur un modèle pour l’ajouter à la tête de lecture. Déplacez ensuite le texte dans l’aperçu.</p>';
     B.querySelectorAll("[data-p]").forEach(b => b.onclick = () => addText(TEXT_PRESETS[b.dataset.p]));
   } else if (tab === "filter"){
-    const c = fxTarget();
+    const c = document.body.classList.contains("libraryOpen")?fxTarget():fxSelection();
     B.innerHTML = `<h3>Filtres</h3>${fxTargetLabel(c)}${c ? "" : '<p class="hint">Sélectionnez d\'abord un clip vidéo dans la timeline.</p>'}
       <div class="assetGrid">${Object.keys(FILTERS).map(f=>`<button class="assetCard ${c&&c.filter===f?"on":""}" data-f="${esc(f)}" ${c?"":"disabled"}><span class="assetPreview"><img alt="" src="${esc(filterPreview(c))}" style="filter:${filterCSS(FILTERS[f])}"></span><strong>${esc(f)}</strong></button>`).join("")}</div>
       ${c ? '<button style="margin-top:12px;width:100%" id="fAll">Appliquer à tous les clips</button>' : ""}`;
