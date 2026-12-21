@@ -1,72 +1,183 @@
-# CLIPIX Creator Studio
+# Clipix — éditeur vidéo libre (Pixel's ASBL, Boussu)
 
-**Montez vos vidéos. Gardez le contrôle.**
+**Clipix est un fork de [Concat](https://github.com/jub0t/Concat)** de Jareer Abdullah. **Powered By Concat.**
+Clipix change le nom, l'icône, la langue par défaut (français) et coupe la mise à jour
+automatique vers Concat. « Concat » est une marque de son auteur ; Clipix n'est pas une
+version officielle de Concat. Licence : AGPL-3.0-or-later.
 
-Éditeur vidéo et audio gratuit développé par [Pixel's ASBL](https://asblpixels.be). Sur Android et dans le navigateur, sans compte obligatoire, publicité ni filigrane imposé. Traitement local des médias.
+Pistes d'amélioration : [AUDIT-CLIPIX.md](AUDIT-CLIPIX.md).
+L'ancienne version web (index.html + APK) reste disponible sous l'étiquette `archive/web-avant-concat`.
 
-<p align="center"><img src="https://raw.githubusercontent.com/asblPixels/CLIPIX/feature/clipix-creator-ui/docs/clipix-logo.svg" width="120" alt="CLIPIX"></p>
+## Compiler sur Linux (Fedora / Ubuntu)
 
-## Télécharger
+    # FFmpeg 7+ et ONNX Runtime (via NuGet, sans cdn.pyke.io)
+    scripts/ci/fetch.sh ffmpeg-linux64 ffmpeg.tar.xz && mkdir -p ffmpeg-dev && tar -xf ffmpeg.tar.xz -C ffmpeg-dev --strip-components=1
+    scripts/ci/onnxruntime.sh linux-x64 && ln -sf libonnxruntime.so.1 onnxruntime-linux-x64-1.28.0/lib/libonnxruntime.so
+    export FFMPEG_DIR=$PWD/ffmpeg-dev ORT_LIB_LOCATION=$PWD/onnxruntime-linux-x64-1.28.0/lib ORT_PREFER_DYNAMIC_LINK=1
+    export LD_LIBRARY_PATH=$FFMPEG_DIR/lib:$ORT_LIB_LOCATION
+    cd src && cargo build --profile quick -p concat     # binaire : src/target/quick/clipix
 
-- [Versions Android et HTML publiées](https://github.com/asblPixels/CLIPIX/releases) — choisir la prépublication Creator Studio la plus récente.
-- [Code HTML de développement](https://raw.githubusercontent.com/asblPixels/CLIPIX/feature/clipix-creator-ui/index.html) — enregistrer puis ouvrir dans Chromium/Chrome/Edge ; moteur compatible uniquement sans bibliothèque embarquée.
-- [Guide technique](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/CREATOR-STUDIO.md).
+Paquets système (Fedora) : `fontconfig-devel freetype-devel libxkbcommon-devel mesa-libGL-devel gtk3-devel alsa-lib-devel clang-devel cmake`.
 
-Android 8 minimum, WebView récent recommandé. APK de test signé avec une clé de débogage ; sauvegarder les projets avant mise à jour.
+---
 
-## Interface
+*Ci-dessous, le README d'origine de Concat.*
 
-L'aperçu et la timeline occupent l'espace principal. Les outils contextuels s'ouvrent à la demande. La galerie liée ci-dessous illustre une révision antérieure ; les captures de la nouvelle édition de titres sont en cours de recette.
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/jub0t/Concat@main/assets/concat-mark-dark.png" alt="Concat" width="100" />
+</p>
 
-[Galerie réelle de la nouvelle interface — captures Chromium du 16 décembre](https://github.com/asblPixels/CLIPIX/actions/runs/49774865687/artifacts/16988110215) (archive issue d'une recette partielle, connexion GitHub éventuellement requise). [Dernières recettes et captures](https://github.com/asblPixels/CLIPIX/actions/workflows/creator-check.yml).
+<h1 align="center">Concat</h1>
+<h3 align="center">The free, open-source, cross-platform video editor.</h3>
 
-## Fonctionnalités
+<div align="center">
 
-| Montage | Création | Audio |
-|---|---|---|
-| 4 pistes : texte, incrustation, vidéo, audio | 26 effets, 26 transitions actives | Mixage, égaliseur, compresseur |
-| Découpe, poignées, copier-coller, duplication | 18 presets FX, filtres, LUT .cube | Extraction WAV PCM 16 bits |
-| Fondus vidéo aux coins des clips | Masques, chroma key, images clés | Normalisation de crête, silences |
-| Projets portables .clipix, récupération locale opt-in | Titres, stickers, modèles, SRT | Voix off selon navigateur |
+<img src="https://cdn.jsdelivr.net/gh/jub0t/Concat@main/assets/editor.png" alt="Concat editor" width="100%" />
 
-## Nouveautés — 16 décembre 2026
+<p align="center">
+  <a href="https://github.com/jub0t/Concat/releases"><img src="https://img.shields.io/github/downloads/jub0t/concat/total?style=flat&logo=github&logoColor=F8F8F8&label=Downloads&labelColor=212123&color=0568FD" alt="Total Downloads" /></a>
+  <a href="https://github.com/jub0t/Concat/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jub0t/Concat/ci.yml?style=flat&logo=githubactions&logoColor=F8F8F8&label=Build&labelColor=000000" alt="Build Status" /></a>
+  <a href="https://github.com/jub0t/Concat/releases"><img src="https://img.shields.io/badge/Version-0.2.14-0568FD?style=flat&logo=semver&logoColor=F8F8F8&labelColor=212123" alt="Concat Version 0.2.14" /></a>
+  <a href="https://discord.gg/DVuPfpXfqP"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?style=flat&logo=discord&logoColor=F8F8F8&labelColor=000000" alt="Join Concat Discord" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-0568FD?style=flat&logo=gnu&logoColor=F8F8F8&labelColor=212123" alt="License: AGPL-3.0-or-later" /></a>
+</p>
 
-- Interface essentielle, panneaux contextuels et réglages avancés accessibles à la demande.
-- Miniatures d'effets calculées par les moteurs réels ; intensité et cible visibles.
-- Aperçu temporaire et commandes communes Appliquer/Annuler pour effets, filtres et couleur. Recette de cette évolution en cours.
-- Deux moteurs de rendu : compatible temps réel optimisé et précis WebM image par image, avec bibliothèque Mediabunny libre embarquée dans la distribution autonome.
+<p align="center">
+  <a href="https://www.star-history.com/jub0t/concat"><img src="https://api.star-history.com/badge?repo=jub0t/concat&type=rank" alt="Star History Rank" height="62" /></a>
+  <a href="https://concatapp.com/"><img src="assets/download_button.svg" alt="Download Concat" width="251" /></a>
+  <a href="https://trendshift.io/repositories/191379?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-191379" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/191379" alt="jub0t%2FConcat | Trendshift" width="250" height="55"/></a>
+</p>
 
-- Titres modifiables depuis la timeline, déplacement, redimensionnement et rotation dans l’aperçu, guides magnétiques.
-- Typographie avancée : opacité, interligne, espacement selon support Canvas, dégradé et ombre portée.
-- Styles favoris locaux (20), copie/collage de mise en forme, animations de sortie et durées configurables.
-- Ces nouveautés sont disponibles sur la branche de développement, non encore validées sur Android.
+**🇬🇧 English** · [🇩🇪 Deutsch](docs/README.de.md) · [🇪🇸 Español](docs/README.es.md) · [🇫🇷 Français](docs/README.fr.md) · [🇮🇹 Italiano](docs/README.it.md) · [🇳🇱 Nederlands](docs/README.nl.md) · [🇵🇱 Polski](docs/README.pl.md) · [🇧🇷 Português (Brasil)](docs/README.pt-BR.md) · [🇷🇺 Русский](docs/README.ru.md) · [🇺🇦 Українська](docs/README.uk.md) · [🇹🇷 Türkçe](docs/README.tr.md) · [🇦🇿 Azərbaycanca](docs/README.az.md) · [🇭🇷 Hrvatski](docs/README.hr.md) · [🇭🇺 Magyar](docs/README.hu.md) · [🇮🇩 Bahasa Indonesia](docs/README.id.md) · [🇻🇳 Tiếng Việt](docs/README.vi.md) · [🇹🇭 ไทย](docs/README.th.md) · [🇯🇵 日本語](docs/README.ja.md) · [🇰🇷 한국어](docs/README.ko.md) · [🇨🇳 简体中文](docs/README.zh-Hans.md) · [🇹🇼 繁體中文](docs/README.zh-TW.md) · [🇸🇦 العربية](docs/README.ar.md) · [🇮🇱 עברית](docs/README.he.md) · [🇮🇷 فارسی](docs/README.fa.md) · [🇮🇳 हिन्दी](docs/README.hi.md) · [🇵🇰 اردو](docs/README.ur.md) · [🇧🇩 বাংলা](docs/README.bn.md)
 
-[Journal des modifications](CHANGELOG.md) · [Recette des titres](https://github.com/asblPixels/CLIPIX/actions/runs/49851956724).
+## Paid Sponsors
 
-## Performances vérifiées
+<table width="100%">
+  <tr>
+    <td align="center">
+      <a href="https://proxyon.io/?ref=RyT0teOs"><img src="https://cdn.jsdelivr.net/gh/jub0t/Concat@main/assets/proxyon_sponsor_logo.png" alt="Proxyon" width="80" /></a><br />
+      <a href="https://proxyon.io/?ref=RyT0teOs"><b>Proxyon</b></a><br />
+      <sub>Pay-as-you-go proxies for developers<br />Use code <code>JUB0T</code> for 20% off</sub>
+    </td>
+      <td align="center">
+      <a href="mailto:jub0trd@gmail.com"><b>Contact to advertise</b></a><br />
+      <sub>Put your product in front of the people who edit with Concat.<br /><a href="mailto:jub0trd@gmail.com">jub0trd@gmail.com</a></sub>
+    </td>
+  </tr>
+</table>
 
-| Test Chromium synthétique | Résultat |
-|---|---|
-| Temps réel 360p/30 FPS, 3 s | 90 images, aucun intervalle >67 ms |
-| Précis 360p/30 FPS, 2 s | 60 images distinctes, 0 manquée, audio Opus |
-| Étalonnage CPU 720p | 55,2 → 28,3 ms médian |
+</div>
 
-[Preuves temps réel](https://github.com/asblPixels/CLIPIX/actions/runs/49745654372) · [Preuves rendu précis](https://github.com/asblPixels/CLIPIX/actions/runs/49746065945). Ces mesures concernent des versions antérieures validées, pas un téléphone physique ni la dernière révision UX.
+> [!IMPORTANT]
+> **The official Concat website is [concatapp.com](https://concatapp.com/).** Official builds come only from there and from [GitHub Releases](https://github.com/jub0t/Concat/releases). Concat is free and has no ads, so a copy that costs money or shows ads is not from us.
 
-## Limites et développement
+## About
 
-Le rendu précis nécessite WebCodecs compatible, WebM, 5 minutes maximum et sortie jusqu'à 1080p mise à l'échelle. MP4 selon codecs disponibles en mode compatible. Pas de 4K native ni de transcription IA intégrée. Les tests Android physiques et la recette des nouvelles transactions UX restent nécessaires.
+Concat is a free, open-source video editor for macOS, Windows, Linux and Android. It covers what most edits need: auto-captions, voice isolation, text-to-speech, background removal, animations and keyframes, effects and titles, multi-track cutting, 4K export. With none of the catches: no watermark, no account, no subscription, no upload.
 
-Construire le HTML autonome sur la branche Creator : `python tools/build_media.py` (Python, Node/npm requis pour la construction, aucun CDN à l'exécution).
+Everything runs on your machine. Install it, drop in footage, cut. The AI models for captions, voices and cutout download once from Settings and work offline after that. Your footage never leaves your disk.
 
-[Charte ergonomique](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/docs/UX-CHARTER.md) · [Missions](https://github.com/asblPixels/CLIPIX/blob/feature/clipix-creator-ui/governance/MISSIONS.json) · [Tests](https://github.com/asblPixels/CLIPIX/actions).
+**Good for:** TikTok, Reels and Shorts, YouTube videos, tutorials and screen recordings, podcast clips, memes.
 
-**Pixel's ASBL — Boussu, Belgique**
+**Also for machines:** a built-in MCP server for AI agents (`concat --mcp`, [set up](docs/MCP.md)) and a JSON-RPC API for scripts, so they can cut video with it too.
 
-### Validation du moteur — 16 décembre 2026
+## Highlights
 
-- Composition native 1920 × 1080 à 60 i/s : 120 images encodées, aucune manquée, 1,682 s de rendu pour une source de 2 s (WebM VP8, environnement CI).
-- MP4 H.264/AAC implémenté, non validé faute d’encodeurs disponibles en CI.
-- Arrêt sur image inséré dans le clip, durée réglable de 0,5 à 20 s ; recette dédiée à compléter.
-- Styles collectifs des sous-titres et générique défilant : recette dédiée à compléter.
-- [Exécution CI](https://github.com/asblPixels/CLIPIX/actions/runs/49857720164) · [HTML autonome](https://github.com/asblPixels/CLIPIX/actions/runs/49857720164/artifacts/17026883764) · [Captures et rapports](https://github.com/asblPixels/CLIPIX/actions/runs/49857720164/artifacts/17027097854).
+- 🚫 **No watermarks. No account. No paywall.** Ever.
+- 🔒 **100% local.** Nothing uploads, the AI included. Works offline.
+- 💬 **Auto-captions.** In the language you speak, made on your machine, styled and on the timeline.
+- 🎤 **Voice isolation.** Pull a voice out of its music or its noise, or take it out, each part at its own level.
+- 🗣️ **Text-to-speech + voice cloning.** A free local voice, or any voice from a few seconds of a recording. On the desktop.
+- 🧍 **Background removal, chroma key and masks.** People and objects cut out for you, a green screen that keys itself, and a stack of masks on every clip, each with its own mode and keyframes.
+- 🌀 **In, Out and Loop animations.** For clips, pictures, titles and shapes. Every one plays on its card before you pick it.
+- ✨ **100+ effects, filters and transitions, 25 sound effects.** Cinematic looks, shakes and impacts, retro, wipes, all live in the preview. A transition is a clip you move and trim like any other.
+- 🎞️ **Keyframes.** Position, scale, size, rotation, opacity, volume, effect parameters. Curve editor built in.
+- 🏃 **Speed ramps and curves.** Constant or drawn, smooth or straight. Freeze frames and reverse.
+- 🪄 **Enhance and Stabilize.** Restore soft or old footage, up to 2K. Steady a shaky shot.
+- ✂️ **Cut fast, cut exact.** Split, trim, ripple, merge, linked captions and overlays, a magnetic timeline if you want it. Every cut lands on the frame, the same in the preview and the export.
+- 🎚️ **Multi-track, multi-timeline.** Stack video, stills, titles and shapes on as many tracks as you like. Several cuts in one project. Blend modes, crop, flips.
+- 📝 **Titles and shapes.** Fonts, stroke, shadow, plates, colour emoji, and presets for Arabic, Chinese, Hindi, Thai and eight more languages. Shapes with gradients, stars, outlines and shadows.
+- 🎙️ **Voiceover and one-switch voice cleanup.** Record over your cut. Denoise, enhance voice, level the loudness. Plus chipmunk, robot, telephone and friends.
+- 📤 **Export.** H.264, HEVC, AV1, on your computer's own encoder. Up to 4K 60, 10-bit colour.
+- ⚡ **Fast.** Proxies built in, so 4K scrubs smoothly. Titles paint on every core, and every effect is ready the moment the window opens.
+- 🛟 **Keeps going on any machine.** When the graphics chip gives up, the preview keeps drawing.
+- 🤖 **Scriptable.** An MCP server built in, so Claude and other AI agents can edit with it ([one line to set up](docs/MCP.md)), and a JSON-RPC API for scripts. A build from source adds a command-line tool.
+- 🖥️ **macOS, Windows, Linux, Android.** 27 languages. Same app, same project files.
+
+## Download
+
+Two ways in:
+
+1. **[The website](https://concatapp.com/)** hands you the right build for your machine. Start here.
+2. **[GitHub Releases](https://github.com/jub0t/Concat/releases)** has every build for every platform, with installers, packages and checksums. For when you want to pick.
+
+Concat is in **beta**: it works, and it still has edges. [Say so](https://github.com/jub0t/Concat/issues) when you find one.
+
+**Platforms**
+
+- ✅ **Windows** · x86_64 (ARM builds are paused, see [#326](https://github.com/jub0t/Concat/issues/326)). A setup and an `.msi`. If SmartScreen stops an unsigned build: **More info** › **Run anyway**
+- ✅ **macOS** · Intel and Apple silicon. If macOS refuses to open an unsigned build: `xattr -dr com.apple.quarantine /Applications/Concat.app`
+- ✅ **Linux** · x86_64 and ARM. `.deb`, `.rpm`, `.AppImage` and an Arch package. Also a Flatpak on **[Flatpark](https://flatpark.org/apps/app.concat.editor/)**, a community Flatpak remote that wraps the x86_64 `.deb` of each release and updates with it
+- ✅ **Android** · phones and tablets
+
+✅ Supported · 🚧 Work in progress · 🧪 To be tested
+
+**System requirements** and the optional model sizes are on [the website](https://concatapp.com/guides/system-requirements).
+
+**[Code signing policy](CODE_SIGNING.md)**: why the Windows builds are not signed yet, and what Concat sends over the network (nothing you did not ask for).
+
+## Build from source
+
+You need Rust 1.93 or newer (see `rust-version` in `src/Cargo.toml`), the FFmpeg 7+ development libraries, cmake and a C++ compiler.
+
+- **macOS:** `brew install ffmpeg`
+- **Windows:** from [FFmpeg's Windows downloads](https://ffmpeg.org/download.html#build-windows), take BtbN's `win64-gpl-shared` build (the one CI uses), unpack it and point `FFMPEG_DIR` at it
+- **Linux:** use your distro's FFmpeg if it is version 7 or newer, otherwise use a BtbN `shared` build with `FFMPEG_DIR` like on Windows
+
+Then:
+
+```sh
+cd src
+cargo run -p concat          # the editor window
+```
+
+Other useful commands:
+
+```sh
+cargo build --profile app -p concat   # the shipping binary (fat LTO, stripped)
+cargo test                            # run the test suite
+cargo fmt --check && cargo clippy --all-targets -- -D warnings   # what CI checks
+```
+
+If you change text the interface shows, run `python3 scripts/locales.py` from the repo root so the string inventory stays in sync. Full details live in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## How to Contribute
+
+> [!IMPORTANT]
+> The best way to contribute is to grab a build from the [Releases](https://github.com/jub0t/Concat/releases) page and use it: find where it breaks, and say where it could be better.
+>
+> Ready to write code? [CONTRIBUTING.md](./CONTRIBUTING.md) covers setup, the layout of the tree, the checks to run, and how contributions are licensed. Driving Concat from a script, a service or an agent? [The developer docs](https://concatapp.com/docs) cover the Concat API over JSON-RPC; [docs/MCP.md](docs/MCP.md) connects an AI agent over MCP. [This Discussion](https://github.com/jub0t/Concat/discussions/3) is where the project was announced.
+> 
+> Contributors can claim a `@Contributor` role in the Discord server: just ask.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=jub0t%2Fconcat&type=date&releases=&legend=bottom-right">
+ <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jub0t/concat&type=date&legend=bottom-right" />
+</a>
+
+## Contributors
+
+<a href="https://github.com/jub0t/Concat/graphs/contributors">
+  <img alt="Contributors" src="https://contrib.rocks/image?repo=jub0t/concat">
+</a>
+
+## Licence
+
+- Concat is free software under [AGPL-3.0-or-later](LICENSE).
+- The code, without the Concat name and logo, is also free for closed-source products while you earn under US$100,000 a year, under the [Free Licence](LICENSE-FREE.md).
+- Above that there is a yearly [commercial licence](LICENSE-COMMERCIAL.md); [LICENSING.md](LICENSING.md) says which one fits you.
+
+## DMCA
+
+If you believe something in this repository, its releases, or a package or model it distributes infringes your copyright, email [jub0trd@gmail.com](mailto:jub0trd@gmail.com) with a description of the work you own, a link to where the infringing material appears here, your contact details, a statement that you believe in good faith the use is not authorised by you, your agent, or the law, and a statement, under penalty of perjury, that the notice is accurate and that you are the owner or authorised to act for the owner, signed with your physical or electronic signature; valid notices are acted on promptly, and anyone whose material is removed may send a counter-notice to the same address.
