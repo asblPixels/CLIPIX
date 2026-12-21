@@ -6,7 +6,7 @@ automatique vers Concat. « Concat » est une marque de son auteur ; Clipix n'es
 version officielle de Concat. Licence : AGPL-3.0-or-later.
 
 Pistes d'amélioration : [AUDIT-CLIPIX.md](AUDIT-CLIPIX.md).
-L'ancienne version web (index.html + APK) reste disponible sous l'étiquette `archive/web-avant-concat`.
+L'ancienne version web (index.html + APK) reste disponible sur la branche `archive/web-avant-concat`.
 
 ## Compiler sur Linux (Fedora / Ubuntu)
 
